@@ -79,7 +79,7 @@ A sign-out at the provider comes the other way. Keycloak posts a signed logout t
 
 This works with several servers behind one address too. They share the `session` table, so it doesn't matter which one the provider reaches: with the row gone, the session is over on all of them. A page opened after that is signed out from the start. An open page closes at once on the server that got the logout, and within `recheck_seconds` on the others. The servers need a database they can share, not this example's SQLite file, and the same client secret.
 
-A session the server ended leaves the doctor signed in at the provider. `prompt: login` makes the provider ask for the password every time, and the server refuses a sign-in where it didn't, so the next person at the console can't get in as Maya.
+A session the server ended leaves the doctor signed in at the provider. `prompt: login` makes the provider ask for the password every time, and the server refuses a sign-in where it didn't, so the next person at the console can't just carry on as Maya.
 
 `table/session.yaml`:
 
@@ -105,6 +105,7 @@ columns:
 
 - `recheck_seconds` is 30 unless set. At 1, each open page costs three small reads a second.
 - The page pings the server every 3 seconds. When an answer is missing or the connection drops, it removes the name and visit, since the server can't reach it to close it.
+- The rota finds a doctor by username. That's safe only because this Keycloak lets nobody change theirs. Where people can, tie the rows to `person_id` instead, which follows `iss` and `sub`.
 - `idle` isn't set here. An open page counts as use, so it can't notice someone who walked away.
 - Without `max_age` and `idle`, an app with `login:` gets 8 hours and 30 minutes. With a session table, `idle` is at least 120 seconds.
 - A forged logout token gets a 400 and ends nothing.
