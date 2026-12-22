@@ -1,0 +1,8 @@
+datasource: main
+title: Visit
+columns:
+  id: { type: string, flags: [id] }
+  doctor: { type: string }       # a username at the provider
+  starts: { type: timestamp }
+  room: { type: string }
+  patient: { type: string, flags: [title] }

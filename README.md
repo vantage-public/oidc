@@ -9,3 +9,4 @@ The provider in `provider/` is Keycloak, for demo use only: development mode, pl
 - [01-sign-in](examples/01-sign-in/README.md): invited people sign in and see the team's tools.
 - [02-groups](examples/02-groups/README.md): the provider's groups decide who gets in and which shifts each person sees.
 - [03-roles](examples/03-roles/README.md): roles given at the provider decide who sees a column and who may run an action.
+- [04-logout](examples/04-logout/README.md): the four ways a session ends, on a shared hospital console.

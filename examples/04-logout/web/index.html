@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elm Row Hospital</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#eef4f6, #0f181c);
+    --card: light-dark(#ffffff, #18252b);
+    --text: light-dark(#14292f, #e2eef1);
+    --quiet: light-dark(#56707a, #93abb4);
+    --line: light-dark(#d3e0e4, #2a3b42);
+    --accent: light-dark(#0b6b80, #6fcbe0);
+    --on-accent: light-dark(#ffffff, #06232a);
+    --soon: light-dark(#a3341f, #ffb4a3);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  header { background: var(--accent); color: var(--on-accent); }
+  header > div { display: flex; align-items: center; justify-content: space-between; min-height: 4rem; }
+  header > div, main { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem; }
+  h1 { margin: 0; font-size: 1.05rem; }
+  h2 { margin: 2rem 0 0; font-size: 1.6rem; }
+  p { margin: .25rem 0 1.25rem; color: var(--quiet); }
+  button, .button { display: inline-block; padding: .5rem 1rem; border: 1px solid currentColor; border-radius: 6px;
+                    background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
+  .button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  :is(button, .button):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  .notice { max-width: 26rem; margin: 5rem auto; padding: 2rem; background: var(--card);
+            border: 1px solid var(--line); border-radius: 10px; text-align: center; }
+  .notice h2 { margin-top: 0; }
+  #signed-in { margin-top: 3.5rem; }
+  #signed-in p { margin: 0; font-size: 1.4rem; }
+  #where { margin: .5rem 0; font-size: clamp(2.6rem, 9vw, 5rem); line-height: 1.1; }
+  #leave { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-top: 3rem; padding: 1.5rem;
+           background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  #leave .button { padding: .9rem 2rem; font-size: 1.2rem; }
+  #leave p { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #leave.soon p { color: var(--soon); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><div><h1>Elm Row Hospital</h1></div></header>
+<main>
+  <section id="signed-out" class="notice" hidden>
+    <h2>Where to next?</h2>
+    <p id="how">Sign in to see your next visit.</p>
+    <a class="button" href="/v1/login">Sign in</a>
+  </section>
+  <section id="signed-in" hidden>
+    <p id="name"></p>
+    <h2 id="where"></h2>
+    <p id="who"></p>
+    <form id="leave" method="post" action="/v1/logout">
+      <button class="button">Sign out</button>
+      <p id="countdown" role="timer"></p>
+    </form>
+  </section>
+  <p id="problem" role="status" hidden></p>
+</main>
+<script type="module">
+  const at = (id) => document.getElementById(id);
+  const clock = (time) => new Date(time).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+  function clear() {                           // nothing about a doctor or a patient stays on the screen
+    clearInterval(counting);
+    for (const id of ["name", "where", "who", "countdown"]) at(id).textContent = "";
+    at("signed-in").hidden = true;
+  }
+  function showSignedOut(ended) {
+    clear();
+    at("how").textContent = ended ? "You've been signed out. Sign in to see your next visit." : "Sign in to see your next visit.";
+    at("signed-out").hidden = false;
+  }
+
+  function showVisit({ name, visit, now, ends }) {
+    at("name").textContent = name;
+    at("where").textContent = visit ? `Go to room ${visit.room}` : "No more visits today";
+    at("who").textContent = visit ? `${visit.patient}, at ${clock(visit.starts)}` : "";
+    at("signed-out").hidden = true;
+    at("signed-in").hidden = false;
+    const end = performance.now() + (new Date(ends) - new Date(now));   // the server's clock, not this console's
+    const count = () => {
+      const left = Math.max(Math.ceil((end - performance.now()) / 1000), 0);
+      at("countdown").textContent = `or walk away: signing out in ${left} s`;
+      at("leave").classList.toggle("soon", left <= 5);
+    };
+    count();
+    counting = setInterval(count, 250);        // only shows the time: the server ends the session
+  }
+  let counting;
+
+  // The socket carries the session cookie. The server closes it when the session ends.
+  function connect() {
+    const socket = new WebSocket("/v1/ws");
+    const send = (frame) => socket.send(JSON.stringify(frame));
+    let beat, answered = false;
+    function lost() {
+      clearInterval(beat);
+      socket.onclose = socket.onmessage = null;
+      socket.close();
+      clear();
+      at("problem").textContent = "No connection to the hospital's server. Trying again…";
+      at("problem").hidden = false;
+      setTimeout(connect, 2000);
+    }
+    socket.onopen = () => {
+      send({ t: "hello", id: 1, protocol: 1 });
+      beat = setInterval(() => {               // a pulled cable closes nothing: it only goes silent
+        if (!answered) return lost();
+        answered = false;
+        send({ t: "ping", id: 3 });
+      }, 3000);
+    };
+    socket.onmessage = ({ data }) => {
+      answered = true;
+      const frame = JSON.parse(data);
+      if (frame.t === "error" || frame.error) {
+        console.error(frame);
+        at("problem").textContent = "Something went wrong. Reload the page to try again.";
+        at("problem").hidden = false;
+        return;
+      }
+      if (frame.t === "reload" || frame.t === "resync") return location.reload();
+      if (frame.t === "welcome") {
+        at("problem").hidden = true;
+        if (frame.anonymous) return showSignedOut(false);
+        send({ t: "invoke", id: 2, run: crypto.randomUUID(), action: "my_visit", args: {} });
+      }
+      if (frame.t === "run" && frame.status === "done") showVisit(frame.result);
+    };
+    socket.onclose = ({ code }) => {
+      if (code !== 1008) return lost();
+      clearInterval(beat);
+      showSignedOut(true);
+    };
+  }
+
+  history.replaceState(null, "", "/");         // the provider adds `?state=` after a sign-out
+  connect();
+</script>
+</body>
+</html>
