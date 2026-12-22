@@ -1,0 +1,57 @@
+{
+  "realm": "vantage-oidc",
+  "displayName": "Demo provider",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "sign-in",
+      "name": "01 Sign in",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "demo-only-sign-in-client-secret-never-reuse",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8101/callback",
+        "http://127.0.0.1:8101/callback"
+      ],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ],
+  "users": [
+    {
+      "id": "6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01",
+      "username": "maya",
+      "email": "maya@example.com",
+      "emailVerified": true,
+      "firstName": "Maya",
+      "lastName": "Lind",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    },
+    {
+      "id": "6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a02",
+      "username": "omar",
+      "email": "omar@example.com",
+      "emailVerified": true,
+      "firstName": "Omar",
+      "lastName": "Haddad",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    },
+    {
+      "id": "6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a03",
+      "username": "noor",
+      "email": "noor@example.com",
+      "emailVerified": false,
+      "firstName": "Noor",
+      "lastName": "Visser",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    }
+  ]
+}
