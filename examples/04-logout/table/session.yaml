@@ -1,0 +1,13 @@
+# One row per signed-in console. `sign_in` gives the username, Vantage writes the rest.
+datasource: main
+title: Session
+columns:
+  id: { type: string, flags: [id] }
+  person_id: { type: string, references: person }
+  username: { type: string }           # as the provider gave it: the rota in `visit` uses it
+  created_at: { type: timestamp }      # `max_age` counts from here
+  last_seen_at: { type: timestamp }    # `idle` counts from here, 30 minutes unless set
+  id_token: { type: string }           # `logout_at_provider` shows it to the provider
+  iss: { type: string }                # `backchannel_logout` finds the row by `iss` and `sid`,
+  sub: { type: string }                # or by `iss` and `sub` when the provider sends no `sid`
+  sid: { type: string }                # the provider's id of the session it holds

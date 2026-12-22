@@ -1,0 +1,8 @@
+# `iss` and `sub` name the customer's account at the provider.
+datasource: main
+title: Customer
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title] }
+  iss: { type: string }
+  sub: { type: string }

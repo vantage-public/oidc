@@ -1,0 +1,11 @@
+oidc_provider:
+  issuer: "${profile.issuer}"              # ISSUER in start.sh
+  client_id: energy-portal
+  client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in start.sh
+  keep_tokens: true            # keep the person's access token, and renew it in time
+session:
+  table: session
+  identity: person
+  fields:
+    person_id: {}
+    access_token: { secret: true }         # for datasource/meters.yaml; no page can read it

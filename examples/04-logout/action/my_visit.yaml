@@ -1,0 +1,8 @@
+# Where the signed-in doctor goes next, and when this session ends.
+kind: script
+body: |
+  let next = table("visit").where("doctor", session.username).where("starts", ">", now())
+    .sort("starts", "asc").first();
+  let visit = if next != () { #{ room: next.room, patient: next.patient, starts: next.starts } };
+  let ends = date(session.created_at).add_seconds(20);     // `max_age` in application.yaml
+  #{ name: session.identity(session.person_id).name, visit: visit, now: now(), ends: ends }

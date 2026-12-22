@@ -1,0 +1,12 @@
+# Runs once the provider has signed someone in. Everyone with an account may enter.
+kind: script
+params: { id_token: { type: string }, provider: { type: string } }
+returns: { token: { type: string } }
+body: |
+  let who = session.check_id_token(args.id_token);
+  let id = session.find_identity(who);
+  if id == () {
+    id = session.sign_up(#{ name: who.name ?? who.preferred_username, iss: who.iss, sub: who.sub });
+  }
+  session.end_all(id);     // one console at a time: this closes the one left behind
+  #{ token: session.create(id, #{ username: who.preferred_username }) }

@@ -1,0 +1,4 @@
+kind: ws                       # the page keeps a socket open, which closes when the session ends
+actions: [sign_in, my_visit]
+auth:
+  session: { sign_in: [sign_in], login: true }     # /v1/login, /v1/logout, /v1/backchannel-logout

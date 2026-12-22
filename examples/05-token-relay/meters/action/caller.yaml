@@ -1,0 +1,7 @@
+# Runs for a token that passed every check: which customer is calling?
+kind: script
+params: { claims: { type: json } }
+body: |
+  let id = session.find_identity(args.claims);     // by the customer's `iss` and `sub`
+  if id == () { fail("not a customer"); }
+  #{ customer_id: id }

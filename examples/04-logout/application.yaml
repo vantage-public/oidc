@@ -1,0 +1,16 @@
+oidc_provider:
+  issuer: "${profile.issuer}"              # ISSUER in start.sh
+  client_id: front-desk
+  client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in start.sh
+  authorize_params: { prompt: login }      # always ask for the password
+  logout_at_provider: true     # signing out here signs out at the provider too
+  backchannel_logout: true     # and signing out there ends the session here
+session:
+  table: session
+  identity: person
+  max_age: 20                  # seconds after signing in, even with the page open
+  recheck_seconds: 1           # how often the server checks open pages
+  fields:
+    person_id: {}
+    username: {}
+    created_at: {}
