@@ -1,0 +1,11 @@
+datasource: main
+title: Shift
+columns:
+  id: { type: string, flags: [id] }
+  crew_id: { type: string, references: crew }
+  starts: { type: string }
+  show: { type: string }
+  work: { type: string, flags: [title] }
+invariants:
+  crew_id:       # on every read: a person sees their own crews' shifts
+    script: table.where("crew_id", "in", session.crews);

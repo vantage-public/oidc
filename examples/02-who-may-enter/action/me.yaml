@@ -1,0 +1,5 @@
+# GET /me: who is signed in, and their crews.
+kind: script
+body: |
+  let crews = table("crew").where("id", "in", session.crews).list();
+  #{ id: session.person_id, name: session.identity(session.person_id).name, crews: crews.map(|c| c.name) }
