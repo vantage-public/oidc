@@ -22,18 +22,18 @@
       "attributes": { "pkce.code.challenge.method": "S256" }
     },
     {
-      "clientId": "who-may-enter",
-      "name": "02 Who may enter",
+      "clientId": "groups",
+      "name": "02 Groups",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
-      "secret": "demo-only-who-may-enter-client-secret-never-reuse",
+      "secret": "demo-only-groups-client-secret-never-reuse",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "redirectUris": [
-        "http://who.localhost:8102/callback",
+        "http://groups.localhost:8102/callback",
         "http://127.0.0.1:8102/callback"
       ],
       "webOrigins": [],
@@ -50,8 +50,48 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "roastery",
+      "name": "03 Roles",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "demo-only-roastery-client-secret-never-reuse",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://roastery.localhost:8103/callback",
+        "http://127.0.0.1:8103/callback"
+      ],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "roastery",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
+  "roles": {
+    "client": {
+      "roastery": [
+        { "name": "buyer", "description": "Sees what the coffee costs" },
+        { "name": "roaster", "description": "Takes bags out of the stock" }
+      ]
+    }
+  },
   "groups": [
     { "name": "stage-crew" },
     { "name": "box-office" }
@@ -66,6 +106,7 @@
       "lastName": "Lind",
       "enabled": true,
       "groups": ["/stage-crew"],
+      "clientRoles": { "roastery": ["roaster"] },
       "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
     },
     {
@@ -77,6 +118,7 @@
       "lastName": "Haddad",
       "enabled": true,
       "groups": ["/box-office"],
+      "clientRoles": { "roastery": ["buyer"] },
       "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
     },
     {

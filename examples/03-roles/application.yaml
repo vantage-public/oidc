@@ -1,10 +1,10 @@
 oidc_provider:
   issuer: "${profile.issuer}"              # ISSUER in start.sh
-  client_id: who-may-enter
+  client_id: roastery
   client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in start.sh
 session:
   table: session
   identity: person
   fields:
     person_id: {}
-    crews: { list: true }   # from the provider's groups, at sign-in
+    roles: { list: true }   # as the provider gave them, at sign-in

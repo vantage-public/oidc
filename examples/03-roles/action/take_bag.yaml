@@ -1,0 +1,12 @@
+# POST /coffees/{id}/take: one bag out of the stock.
+kind: script
+table: coffee
+allow: 'session.roles.contains("roaster")'
+# atomic: on SQLite the count is read and written under one lock, so two people can't take the
+# same bag. Other databases don't lock what a script reads.
+atomic: true
+body: |
+  let coffee = table("coffee").where("bags", ">", 0).get(row.id);
+  if coffee == () { fail("There are no bags of this coffee left."); }
+  table("coffee").patch(row.id, #{ bags: coffee.bags - 1 });
+  #{ bags: coffee.bags - 1 }

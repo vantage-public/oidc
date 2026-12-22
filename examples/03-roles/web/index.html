@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bean Street Roastery stock</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#efe6d8, #1b1512);
+    --card: light-dark(#fffaf2, #28201b);
+    --text: light-dark(#33231a, #f1e6da);
+    --quiet: light-dark(#735f50, #b5a192);
+    --line: light-dark(#dccdb8, #43362d);
+    --accent: light-dark(#a5431c, #ee9a68);
+    --on-accent: light-dark(#ffffff, #2a1409);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0 1.25rem 2rem; background: var(--page); color: var(--text);
+         font: 16px/1.5 system-ui, sans-serif; }
+  header, main { max-width: 60rem; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+           padding: 1.25rem 0; border-bottom: 2px solid var(--text); }
+  h1, h2, h3 { margin: 0; font-family: Georgia, serif; font-weight: 700; }
+  h1 { font-size: 1.25rem; }
+  h2 { margin-top: 2rem; font-size: 2rem; }
+  h3 { font-size: 1.2rem; }
+  p { margin: .25rem 0 1.5rem; color: var(--quiet); }
+  button, .button { display: inline-block; padding: .5rem 1rem; border: 1px solid var(--text);
+                    border-radius: 99px; background: none; color: var(--text);
+                    font: inherit; text-decoration: none; cursor: pointer; }
+  .button, li button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  li button:disabled { background: none; border-color: var(--line); color: var(--quiet); cursor: default; }
+  :is(button, .button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem;
+       margin: 0; padding: 0; list-style: none; }
+  li { display: flex; flex-direction: column; padding: 1.25rem; background: var(--card);
+       border: 1px solid var(--line); border-radius: 4px; }
+  li small { color: var(--quiet); font-size: .9rem; }
+  dl { display: flex; gap: 2rem; margin: 1rem 0 0; }
+  dt { color: var(--quiet); font-size: .85rem; }
+  dd { margin: 0; font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  li button { margin-top: 1.25rem; }
+  #problem { margin-top: 1.5rem; color: var(--accent); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bean Street Roastery</h1>
+  <form id="sign-out" method="post" action="/logout" hidden><button>Sign out</button></form>
+</header>
+<main>
+  <section id="signed-out" hidden>
+    <h2>Green coffee stock</h2>
+    <p>Sign in with your roastery account.</p>
+    <a class="button" href="/login">Sign in</a>
+  </section>
+  <section id="signed-in" hidden>
+    <h2>Green coffee stock</h2>
+    <p id="who"></p>
+    <ul id="stock"></ul>
+  </section>
+  <p id="problem" role="alert" hidden></p>
+</main>
+<script type="module">
+  const at = (id) => document.getElementById(id);
+  const ask = async (path, options) => {
+    const answer = await fetch(path, options);
+    if (answer.status === 401) return null;
+    const body = await answer.json().catch(() => ({}));
+    if (!answer.ok) throw new Error(body.detail ?? "The app didn't answer as expected. Reload the page to try again.");
+    return body;
+  };
+  const add = (parent, tag, text = "") => {
+    const element = parent.appendChild(document.createElement(tag));
+    element.textContent = text;
+    return element;
+  };
+  const fact = (list, name, value) => {
+    const pair = add(list, "div");
+    add(pair, "dt", name);
+    return add(pair, "dd", value);
+  };
+  const report = (error) => {
+    console.error(error);
+    at("problem").textContent = error.message;
+    at("problem").hidden = false;
+  };
+  const euros = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" });
+
+  function show(coffee, mayTake) {
+    const card = add(at("stock"), "li");
+    add(card, "h3", coffee.name);
+    add(card, "small", coffee.origin);
+    const facts = add(card, "dl");
+    const bags = fact(facts, "Bags", coffee.bags);
+    // The API sends the price to buyers only.
+    if ("cost_price" in coffee) fact(facts, "Cost per kilo", euros.format(coffee.cost_price));
+    if (!mayTake) return;
+    const button = add(card, "button", "Take a bag");
+    button.setAttribute("aria-label", `Take a bag of ${coffee.name}`);
+    button.disabled = coffee.bags === 0;
+    button.onclick = async () => {
+      at("problem").hidden = button.disabled = true;
+      try {
+        const left = await ask(`/coffees/${coffee.id}/take`, { method: "POST" });
+        if (!left) return location.reload();
+        bags.textContent = left.bags;
+        button.disabled = left.bags === 0;
+      } catch (error) {
+        report(error);
+        await list(mayTake).catch(report);     // someone else may have taken the last one
+      }
+    };
+  }
+
+  async function list(mayTake) {
+    const stock = await ask("/coffees");
+    if (!stock) return false;
+    at("stock").replaceChildren();
+    for (const coffee of stock.data) show(coffee, mayTake);
+    return true;
+  }
+
+  try {
+    const me = await ask("/me");
+    if (me && await list(me.roles.includes("roaster"))) {
+      at("who").textContent = me.roles.length ? `${me.name}, ${me.roles.join(" and ")}` : me.name;
+      at("signed-in").hidden = at("sign-out").hidden = false;
+    } else {
+      at("signed-out").hidden = false;
+    }
+  } catch (error) {
+    report(error);
+  }
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# Who may enter
+# Groups
 
 Your company's provider already knows who works where. The `crew` table lists those of its groups that work at the theatre, and each row's `id` is the group's path, such as `/stage-crew`. Whoever is in one of them may enter. The app keeps no list of people who may.
 
@@ -18,7 +18,7 @@ As in [01](../01-sign-in/README.md), which also covers sessions, sign-out and de
 ./start.sh
 ```
 
-The app is at http://who.localhost:8102. If you ran Keycloak from an earlier checkout, remove it first, so that it reads the new client:
+The app is at http://groups.localhost:8102. If you ran Keycloak from an earlier checkout, remove it first, so that it reads the new client:
 
 ```sh
 docker compose -f ../../provider/compose.yaml down
@@ -89,7 +89,7 @@ The `person` row is made at the first sign-in and found again by `iss` and `sub`
 
 A changed group is noticed at the next sign-in, for the list of crews as well as for entry. An open session goes on until it ends, 8 hours at most. To end access at once, also delete the `person` row: a session without its person is signed out.
 
-The host is `who.localhost` because browsers share cookies between the ports of one host. On plain `localhost`, this app and 01 would sign each other out.
+The host is `groups.localhost` because browsers share cookies between the ports of one host. On plain `localhost`, this app and 01 would sign each other out.
 
 ## What stays yours
 

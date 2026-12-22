@@ -8,7 +8,7 @@ from urllib.parse import urljoin
 
 import httpx
 
-APP = "http://who.localhost:8102"
+APP = "http://roastery.localhost:8103"
 PROVIDER = "http://localhost:8180"
 REALM = f"{PROVIDER}/realms/vantage-oidc"
 SESSION_COOKIE = "vantage_session"
