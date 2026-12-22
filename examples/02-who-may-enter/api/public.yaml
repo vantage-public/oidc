@@ -1,0 +1,12 @@
+kind: rest
+path: /                     # /login, /callback and /logout come with `login: true`
+entities:
+  - name: shifts            # GET /shifts
+    observe: shift
+    params: { columns: [id, starts, show, work], default_sort: starts }
+    methods: [list]
+routes:
+  GET /me: me
+actions: [sign_in, me]
+auth:
+  session: { sign_in: [sign_in], login: true }

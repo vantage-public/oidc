@@ -19,15 +19,20 @@ def browser(running_app) -> Browser:
     return Browser()
 
 
-@pytest.fixture
-def change_email():
-    """change_email(username, new): as the provider's administrator. Undone after the test."""
+def administrator() -> httpx.Client:
+    """The provider's administrator. The token lasts about a minute."""
     token = httpx.post(
         f"{PROVIDER}/realms/master/protocol/openid-connect/token",
         data={"grant_type": "password", "client_id": "admin-cli",
               "username": "admin", "password": "demo-admin"},
     ).raise_for_status().json()["access_token"]
-    admin = httpx.Client(headers={"Authorization": f"Bearer {token}"}, timeout=4)
+    return httpx.Client(headers={"Authorization": f"Bearer {token}"}, timeout=4)
+
+
+@pytest.fixture
+def change_email():
+    """change_email(username, new): undone after the test."""
+    admin = administrator()
     users = REALM.replace("/realms/", "/admin/realms/") + "/users"
     before = []
 
@@ -38,4 +43,4 @@ def change_email():
 
     yield change
     for user in before:
-        admin.put(f"{users}/{user['id']}", json=user).raise_for_status()
+        administrator().put(f"{users}/{user['id']}", json=user).raise_for_status()

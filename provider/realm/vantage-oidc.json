@@ -20,7 +20,41 @@
       ],
       "webOrigins": [],
       "attributes": { "pkce.code.challenge.method": "S256" }
+    },
+    {
+      "clientId": "who-may-enter",
+      "name": "02 Who may enter",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "demo-only-who-may-enter-client-secret-never-reuse",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://who.localhost:8102/callback",
+        "http://127.0.0.1:8102/callback"
+      ],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "id.token.claim": "true"
+          }
+        }
+      ]
     }
+  ],
+  "groups": [
+    { "name": "stage-crew" },
+    { "name": "box-office" }
   ],
   "users": [
     {
@@ -31,6 +65,7 @@
       "firstName": "Maya",
       "lastName": "Lind",
       "enabled": true,
+      "groups": ["/stage-crew"],
       "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
     },
     {
@@ -41,6 +76,7 @@
       "firstName": "Omar",
       "lastName": "Haddad",
       "enabled": true,
+      "groups": ["/box-office"],
       "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
     },
     {
