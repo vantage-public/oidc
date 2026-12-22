@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import os
 import time
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
 import httpx
 
-APP = os.environ.get("APP_URL", "http://localhost:8101")
-PROVIDER = os.environ.get("PROVIDER_URL", "http://localhost:8180")
+APP = "http://localhost:8101"
+PROVIDER = "http://localhost:8180"
 REALM = f"{PROVIDER}/realms/vantage-oidc"
 SESSION_COOKIE = "vantage_session"
 PASSWORD = "demo"

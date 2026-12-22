@@ -2,6 +2,10 @@
 
 Your team signs in with accounts they already have at an OpenID provider. The provider says who they are; your app decides who gets in.
 
+**People sign in at the provider**
+
+![The demo provider's sign-in form](../../docs/screenshots/01-provider.png)
+
 **Maya has an invite and sees the team's tools**
 
 ![The tool list, with Maya's name and a Sign out button](../../docs/screenshots/01-tools.png)
@@ -12,7 +16,7 @@ Your team signs in with accounts they already have at an OpenID provider. The pr
 
 ## Run it
 
-You need Docker, `sqlite3` and `vantage-server`. In this folder:
+You need Docker, `sqlite3` and a `vantage-server` that has `login:`. No release has it yet. In this folder:
 
 ```sh
 ./start.sh
@@ -103,22 +107,22 @@ The standards: the authorization code flow in [OpenID Connect Core, section 3.1]
 
 ## What stays yours
 
-Who is invited, and the roles. The invite is read only on the first sign-in, so deleting it later doesn't lock that person out.
+Who is invited, and the roles. The invite is read only on the first sign-in, so deleting it later doesn't lock that person out. To remove someone, delete their invite and then their `person` row. That ends their sessions too.
 
 ## Before you deploy
 
-- Use your own provider, and set `ISSUER` to it.
-- Set `SECRET_OIDC_CLIENT` from your secret store. Generate it, 32 characters or more. Never use the demo one.
-- Serve over https.
+- Register the app at your own provider with the redirect address `https://<your host>/callback`. Set `ISSUER`, and `client_id` in `application.yaml`, to match.
+- Set `SECRET_OIDC_CLIENT` from your secret store: 32 characters or more, never the demo one.
+- Don't use `start.sh`, which is for this machine only. Run `vantage-server --static web`, without `--localhost`, behind https.
 
 ## Tests
 
 With the app running:
 
 ```sh
+python3 -m venv .venv && . .venv/bin/activate
 pip install pytest httpx
-cd tests
-pytest
+pytest tests
 ```
 
 ## Reset
