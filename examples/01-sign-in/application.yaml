@@ -1,0 +1,10 @@
+oidc_provider:
+  issuer: "${profile.issuer}"              # ISSUER in start.sh
+  client_id: sign-in
+  client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in start.sh
+session:
+  table: session
+  identity: person
+  fields:
+    person_id: {}
+    role: {}

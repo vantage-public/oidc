@@ -1,0 +1,10 @@
+# One row per signed-in browser. Vantage writes `created_at` and `last_seen_at`, and ends the
+# session 8 hours after the first or 30 minutes after the second.
+datasource: main
+title: Session
+columns:
+  id: { type: string, flags: [id] }
+  person_id: { type: string, references: person }
+  role: { type: string }
+  created_at: { type: timestamp }
+  last_seen_at: { type: timestamp }

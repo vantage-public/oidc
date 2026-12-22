@@ -1,0 +1,41 @@
+import httpx
+import pytest
+
+from browser import APP, PROVIDER, REALM, Browser
+
+
+@pytest.fixture(scope="session")
+def running_app():
+    try:
+        problem = None if httpx.get(f"{APP}/v1/ready", timeout=2).is_success else "it isn't ready"
+    except httpx.HTTPError as error:
+        problem = error
+    if problem:
+        pytest.fail(f"no app at {APP}, start it with ./start.sh: {problem}", pytrace=False)
+
+
+@pytest.fixture
+def browser(running_app) -> Browser:
+    return Browser()
+
+
+@pytest.fixture
+def change_email():
+    """change_email(username, new): as the provider's administrator. Undone after the test."""
+    token = httpx.post(
+        f"{PROVIDER}/realms/master/protocol/openid-connect/token",
+        data={"grant_type": "password", "client_id": "admin-cli",
+              "username": "admin", "password": "demo-admin"},
+    ).raise_for_status().json()["access_token"]
+    admin = httpx.Client(headers={"Authorization": f"Bearer {token}"}, timeout=4)
+    users = REALM.replace("/realms/", "/admin/realms/") + "/users"
+    before = []
+
+    def change(username: str, new: str) -> None:
+        [user] = admin.get(users, params={"username": username, "exact": "true"}).json()
+        before.append(user)
+        admin.put(f"{users}/{user['id']}", json={**user, "email": new}).raise_for_status()
+
+    yield change
+    for user in before:
+        admin.put(f"{users}/{user['id']}", json=user).raise_for_status()

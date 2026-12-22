@@ -1,0 +1,7 @@
+# Who may sign in for the first time: the invited address, and the person it belongs to.
+datasource: main
+title: Invite
+columns:
+  id: { type: string, flags: [id] }
+  email: { type: string, flags: [title] }
+  person_id: { type: string, references: person }
