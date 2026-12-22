@@ -1,0 +1,8 @@
+# `iss` and `sub` name the member's account at the provider.
+datasource: main
+title: Member
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title] }
+  iss: { type: string }
+  sub: { type: string }

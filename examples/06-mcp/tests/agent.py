@@ -1,0 +1,120 @@
+"""An MCP client as far as the example needs one. It knows the library's address and its own client
+id, and finds out the rest as Claude Code does."""
+
+from __future__ import annotations
+
+import json
+import re
+from base64 import urlsafe_b64encode
+from hashlib import sha256
+from html.parser import HTMLParser
+from secrets import token_urlsafe
+from urllib.parse import urljoin
+
+import httpx
+
+MCP = "http://127.0.0.1:8106/mcp"
+CLIENT_ID = "library-agent"
+CALLBACK = "http://localhost:8126/callback"
+PASSWORD = "demo"
+HEADERS = {"Accept": "application/json, text/event-stream"}
+
+
+def ask(headers: dict, method: str, params: dict) -> httpx.Response:
+    """One MCP request."""
+    body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+    return httpx.post(MCP, headers=HEADERS | headers, json=body, timeout=4)
+
+
+def hello(token: str | None = None) -> httpx.Response:
+    """The first request of an MCP session."""
+    return ask({"Authorization": f"Bearer {token}"} if token else {}, "initialize", {
+        "protocolVersion": "2025-06-18", "capabilities": {},
+        "clientInfo": {"name": "tests", "version": "1"}})
+
+
+class Agent:
+    """An MCP session of the person whose token it is."""
+
+    def __init__(self, token: str) -> None:
+        session = hello(token).raise_for_status().headers["mcp-session-id"]
+        self.headers = {"Authorization": f"Bearer {token}", "Mcp-Session-Id": session}
+
+    def request(self, method: str, **params) -> dict:
+        answer = ask(self.headers, method, params).raise_for_status()
+        [data] = re.findall(r"^data: (\{.*)$", answer.text, re.MULTILINE)
+        return json.loads(data)["result"]
+
+    def call(self, tool: str, **arguments) -> dict:
+        """What the tool answers: its result, or a refusal with a `detail`."""
+        return self.request("tools/call", name=tool, arguments=arguments)["structuredContent"]
+
+
+def where_to_sign_in() -> dict:
+    """The refusal names a document, and the document names the provider."""
+    refused = hello()
+    assert refused.status_code == 401
+    [url] = re.findall(r'resource_metadata="([^"]+)"', refused.headers["www-authenticate"])
+    return httpx.get(url, timeout=4).raise_for_status().json()
+
+
+def sign_in(username: str, client_id: str = CLIENT_ID, callback: str = CALLBACK,
+            secret: str | None = None) -> tuple[str, str]:
+    """Sign a person in at the provider, and return the access token and the page that asked
+    them whether the agent may, if there was one."""
+    found = where_to_sign_in()
+    [issuer] = found["authorization_servers"]
+    provider = httpx.get(f"{issuer}/.well-known/openid-configuration", timeout=4).json()
+    verifier = token_urlsafe(32)
+    challenge = urlsafe_b64encode(sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    browser = httpx.Client(timeout=4)
+    form = follow(browser, "GET", provider["authorization_endpoint"], params={
+        "response_type": "code", "client_id": client_id, "redirect_uri": callback,
+        "scope": "openid", "prompt": "consent",     # else Keycloak asks only the first time
+        "code_challenge": challenge, "code_challenge_method": "S256", "resource": found["resource"]})
+    answer = send(browser, form, {"username": username, "password": PASSWORD})
+    consent = ""
+    if not answer.is_redirect:
+        consent = answer.text
+        answer = send(browser, answer, {"accept": "Yes"})
+    code = httpx.URL(answer.headers["location"]).params["code"]
+    token = httpx.post(provider["token_endpoint"], timeout=4, data={
+        "grant_type": "authorization_code", "code": code, "redirect_uri": callback,
+        "client_id": client_id, "code_verifier": verifier, "resource": found["resource"],
+        **({"client_secret": secret} if secret else {})})
+    return token.raise_for_status().json()["access_token"], consent
+
+
+def follow(browser: httpx.Client, method: str, url: str, **kw) -> httpx.Response:
+    """Follow redirects to a page, or to the one that leaves the provider."""
+    for _ in range(10):
+        answer = browser.request(method, url, **kw)
+        # Keycloak marks its cookies `Secure`. A browser sends those to http://localhost too;
+        # Python's cookie jar wouldn't.
+        for cookie in browser.cookies.jar:
+            cookie.secure = False
+        if not answer.is_redirect:
+            return answer
+        method, kw = "GET", {}
+        url = urljoin(str(answer.url), answer.headers["location"])
+        if httpx.URL(url).netloc != answer.url.netloc:
+            return answer
+    raise AssertionError(f"too many redirects, the last to {url}")
+
+
+def send(browser: httpx.Client, page: httpx.Response, data: dict) -> httpx.Response:
+    """Fill in the page's form, with its hidden fields."""
+    actions: list[str] = []
+    hidden: dict[str, str] = {}
+
+    class Form(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "form":
+                actions.append(attrs["action"])
+            if tag == "input" and attrs.get("type") == "hidden":
+                hidden[attrs["name"]] = attrs.get("value") or ""
+
+    Form().feed(page.text)
+    assert actions, f"no form in: {page.text[:300]}"
+    return follow(browser, "POST", urljoin(str(page.url), actions[0]), data=hidden | data)

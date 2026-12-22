@@ -1,0 +1,105 @@
+# MCP
+
+A public library lets its members use it from their own AI agent, as themselves, with no API key. The app has no web page: members reach it over MCP, here from Claude Code.
+
+**Maya asks what they have on loan, and renews**
+
+![Claude Code lists Maya's loans, renews one and explains why the other was refused.](../../docs/screenshots/06-ask-claude.png)
+
+**The provider asks before the agent gets in**
+
+![The provider asking Maya whether the library agent may see and renew their loans.](../../docs/screenshots/06-allow-the-agent.png)
+
+## Run it
+
+As in [01](../01-sign-in/README.md). The first line is only needed if Keycloak runs from an earlier checkout:
+
+```sh
+docker compose -f ../../provider/compose.yaml down
+./start.sh
+```
+
+Then add the library to Claude Code and sign in:
+
+```sh
+claude mcp add --transport http --client-id library-agent --callback-port 8126 library http://127.0.0.1:8106/mcp
+claude mcp login library
+```
+
+The browser opens. The member signs in and agrees, once, to "See and renew your library loans".
+
+## Try it
+
+- Sign in as `maya` and ask "What do I have on loan from the library?"
+- Then ask "Renew the two that are due first." One is renewed. The other is refused because someone is waiting for it, and Claude passes on the reason.
+- `omar` has one other book.
+- `noor` has no library card and gets a 403 that says so. Claude Code only shows "Needs authentication"; the reason is in the server's log.
+
+To be somebody else, run `claude mcp logout library`, sign out at the [provider](http://localhost:8180/realms/vantage-oidc/account) and log in again. `claude mcp remove library` cleans up.
+
+## How it's built
+
+`application.yaml` has no `oidc_provider:`. The app signs nobody in: the agent does that, and brings the token.
+
+`api/library.yaml` is the whole interface:
+
+```yaml
+mcp: { mount: main }       # http://127.0.0.1:8106/mcp
+entities:
+  - name: loans            # the tool list_loans
+    observe: loan
+    params: { columns: [id, title, author, due_on], default_sort: due_on }
+    methods: [list]
+actions: [renew]           # the tool renew
+auth:
+  oidc:
+    token: access
+    trust:
+      - issuer: "${profile.issuer}"        # ISSUER in start.sh; agents are told to sign in there
+        audience: "${profile.mcp_url}"     # MCP_URL in start.sh: only tokens made for this address
+        resolve: member
+```
+
+The API's list and action become the tools `list_loans` and `renew`. The agent goes by the action's `description:` in `action/renew.yaml`. `reserved` isn't one of the API's columns, so the agent learns of a waiting reader from the refusal.
+
+`mcp:` with `token: access` is also how the agent finds the sign-in. The 401 from `/mcp` names `/.well-known/oauth-protected-resource/mcp`, and that document names the provider. Vantage serves both.
+
+`action/member.yaml` finds the member, as `caller` does in [05](../05-token-relay/README.md):
+
+```yaml
+# Runs for a token that passed every check: whose library card is it?
+kind: script
+params: { claims: { type: json } }
+body: |
+  let id = session.find_identity(args.claims);
+  if id == () { fail("You need a library card. Ask for one at the desk."); }   // the agent gets a 403
+  #{ member_id: id }
+```
+
+The rule in `table/loan.yaml` holds for both tools, so an agent can't renew another member's loan by its id:
+
+```yaml
+invariants:
+  member_id:   # a member's agent reaches that member's loans, to read or to renew
+    script: table.where("member_id", session.member_id);
+```
+
+In `provider/realm/vantage-oidc.json`, `library-agent` is a public client: it runs on the member's computer, so it has no secret. It uses PKCE, asks for consent, and has an audience mapper like the one in 05 that puts the MCP address in `aud`. A token made for another app is refused.
+
+## Good to know
+
+- The access token lasts 2 minutes. Claude Code renews it itself. After 30 minutes without use, the member signs in again.
+- Here every agent uses one fixed client id, so the member has to be given it. A provider can also let agents register themselves.
+- A refusal is logged with the member's account. So `renew` doesn't name the book in it: what someone reads is private.
+
+The standards: [MCP authorization](https://modelcontextprotocol.io/specification/draft/basic/authorization) and [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728) (protected resource metadata).
+
+## Before you deploy
+
+- Serve the app over https. Set `MCP_URL` and the audience at your provider to the public address.
+- Behind a proxy, set `trust_forwarded` in `api/library.yaml`. Without it all members share the proxy's address, and one agent that keeps being refused can make the others wait.
+- Your provider must let you choose the audience of its access tokens. Google can't, so it needs a provider such as Keycloak in front.
+
+## Tests
+
+With the app running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. They put the due dates back. They also agree to the provider's question for `maya` and `noor`, so to see it again, take Keycloak down first.

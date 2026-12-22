@@ -1,0 +1,18 @@
+kind: rest
+path: /api
+description: >
+  A public library, for the member who signed in: the books they have on loan, and renewing them.
+mcp: { mount: main }       # http://127.0.0.1:8106/mcp
+entities:
+  - name: loans            # the tool list_loans
+    observe: loan
+    params: { columns: [id, title, author, due_on], default_sort: due_on }
+    methods: [list]
+actions: [renew]           # the tool renew
+auth:
+  oidc:
+    token: access
+    trust:
+      - issuer: "${profile.issuer}"        # ISSUER in start.sh; agents are told to sign in there
+        audience: "${profile.mcp_url}"     # MCP_URL in start.sh: only tokens made for this address
+        resolve: member

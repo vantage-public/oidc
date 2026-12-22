@@ -1,0 +1,5 @@
+# No page and no `oidc_provider:`: the member's agent signs them in, and brings the token.
+session:
+  identity: member
+  fields:
+    member_id: {}
