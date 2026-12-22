@@ -1,0 +1,6 @@
+# The provider's groups that work here. `id` is the group's path at the provider.
+datasource: main
+title: Crew
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title] }
