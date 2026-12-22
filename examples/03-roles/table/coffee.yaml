@@ -1,0 +1,11 @@
+datasource: main
+title: Coffee
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title] }
+  origin: { type: string }
+  bags: { type: int }
+  cost_price: { type: decimal }      # euros per kilo
+invariants:
+  cost_price:    # only buyers see what the coffee costs
+    script: if !session.roles.contains("buyer") { table.remove_column("cost_price"); }

@@ -1,0 +1,9 @@
+# Empty at first: `session.sign_up` adds each person at their first sign-in. `iss` and `sub`
+# name their account at the provider.
+datasource: main
+title: Person
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title] }
+  iss: { type: string }
+  sub: { type: string }

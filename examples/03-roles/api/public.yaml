@@ -1,0 +1,13 @@
+kind: rest
+path: /
+entities:
+  - name: coffees           # GET /coffees
+    observe: coffee
+    params: { columns: [id, name, origin, bags, cost_price], default_sort: name }
+    methods: [list]
+    actions: { take: take_bag }   # POST /coffees/{id}/take
+routes:
+  GET /me: me
+actions: [sign_in, me, take_bag]
+auth:
+  session: { sign_in: [sign_in], login: true }
