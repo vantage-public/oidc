@@ -1,0 +1,11 @@
+kind: script
+description: Renew one of the member's loans, by its `id` from `list_loans`, for three weeks from today.
+params: { loan_id: { type: string } }
+body: |
+  let loan = table("loan").get(args.loan_id);      // only the member's own, by the table's rule
+  if loan == () { fail("You have no such loan."); }
+  // No title in it: a refusal is logged with the member's account, and what they read is private.
+  if loan.reserved { fail(`Someone is waiting for this book. Please bring it back by ${loan.due_on}.`); }
+  let due_on = today().add_days(21);
+  table("loan").patch(loan.id, #{ due_on: due_on });
+  #{ title: loan.title, due_on: due_on }

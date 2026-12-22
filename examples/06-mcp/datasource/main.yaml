@@ -1,0 +1,2 @@
+type: sqlite
+url: sqlite:data/app.db

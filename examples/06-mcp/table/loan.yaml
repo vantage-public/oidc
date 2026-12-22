@@ -1,0 +1,12 @@
+datasource: main
+title: Loan
+columns:
+  id: { type: string, flags: [id] }
+  member_id: { type: string, references: member }
+  title: { type: string, flags: [title] }
+  author: { type: string }
+  due_on: { type: date }
+  reserved: { type: bool }       # someone else is waiting for the book
+invariants:
+  member_id:   # a member's agent reaches that member's loans, to read or to renew
+    script: table.where("member_id", session.member_id);

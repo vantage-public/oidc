@@ -1,0 +1,7 @@
+# Runs for a token that passed every check: whose library card is it?
+kind: script
+params: { claims: { type: json } }
+body: |
+  let id = session.find_identity(args.claims);
+  if id == () { fail("You need a library card. Ask for one at the desk."); }   // the agent gets a 403
+  #{ member_id: id }
