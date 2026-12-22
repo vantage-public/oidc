@@ -102,6 +102,40 @@
         "backchannel.logout.url": "http://host.docker.internal:8104/v1/backchannel-logout",
         "backchannel.logout.session.required": "true"
       }
+    },
+    {
+      "clientId": "energy-portal",
+      "name": "05 Token relay",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "demo-only-energy-portal-client-secret-never-reuse",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://energy.localhost:8105/callback",
+        "http://127.0.0.1:8105/callback"
+      ],
+      "webOrigins": [],
+      "fullScopeAllowed": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "access.token.lifespan": "120"
+      },
+      "protocolMappers": [
+        {
+          "name": "meters",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "meters",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "roles": {

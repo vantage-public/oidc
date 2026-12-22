@@ -1,0 +1,13 @@
+datasource: main
+title: Meter
+columns:
+  id: { type: string, flags: [id] }
+  customer_id: { type: string, references: customer }
+  kind: { type: string, flags: [title] }
+  address: { type: string }
+  reading: { type: int }
+  unit: { type: string }
+  read_on: { type: string }
+invariants:
+  customer_id:   # on every read: a customer sees their own meters
+    script: table.where("customer_id", session.customer_id);

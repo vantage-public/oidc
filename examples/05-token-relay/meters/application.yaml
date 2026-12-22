@@ -1,0 +1,5 @@
+# No sign-in here: this app has no page and is no client of the provider.
+session:
+  identity: customer
+  fields:
+    customer_id: {}

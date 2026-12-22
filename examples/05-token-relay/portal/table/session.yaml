@@ -1,0 +1,12 @@
+# One row per signed-in browser. Vantage writes everything but `person_id`.
+datasource: main
+title: Session
+columns:
+  id: { type: string, flags: [id] }
+  person_id: { type: string, references: person }
+  created_at: { type: timestamp }
+  last_seen_at: { type: timestamp }
+  access_token: { type: string }           # these four are `keep_tokens`
+  refresh_token: { type: string }
+  token_expires_at: { type: timestamp }
+  refreshing_until: { type: timestamp }    # one server renews the token, the others wait

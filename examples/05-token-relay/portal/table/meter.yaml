@@ -1,0 +1,11 @@
+# GET /meters at the Meter API. It has no rule for who sees what: the API decides.
+datasource: meters
+title: Meter
+table: meters
+columns:
+  id: { type: string, flags: [id] }
+  kind: { type: string, flags: [title] }
+  address: { type: string }
+  reading: { type: int }
+  unit: { type: string }
+  read_on: { type: string }

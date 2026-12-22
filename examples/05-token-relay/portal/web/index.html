@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fairwater Energy</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#e9f0f3, #10191d);
+    --card: light-dark(#ffffff, #1a262c);
+    --text: light-dark(#14303b, #e2edf1);
+    --quiet: light-dark(#55707b, #97aeb7);
+    --line: light-dark(#c9d8de, #30424a);
+    --accent: light-dark(#00687f, #66c7dc);
+    --on-accent: light-dark(#ffffff, #06232b);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  header { background: var(--accent); color: var(--on-accent); }
+  header div, main { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
+  header div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; }
+  h1, h2, h3 { margin: 0; }
+  h1 { font-size: 1.15rem; }
+  h2 { margin-top: 2.5rem; font-size: 1.75rem; line-height: 1.2; text-wrap: balance; }
+  h3 { font-size: 1.1rem; }
+  p { margin: .5rem 0 1.5rem; color: var(--quiet); }
+  button, .button { display: inline-block; padding: .5rem 1rem; border: 1px solid currentColor; border-radius: 6px;
+                    background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
+  .button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  :is(button, .button):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  ul { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+  li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+       padding: 1.25rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  li small { display: block; color: var(--quiet); font-size: .9rem; }
+  .dial { display: flex; align-items: baseline; gap: .25rem; font-variant-numeric: tabular-nums; }
+  .dial b { padding: .2rem .5rem; border-radius: 4px; background: light-dark(#14242b, #05090b); color: #fff; font-size: 1.5rem; }
+  .dial span { margin-left: .35rem; color: var(--quiet); }
+  #problem { color: var(--accent); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><div>
+  <h1>Fairwater Energy</h1>
+  <form id="sign-out" method="post" action="/logout" hidden><button>Sign out</button></form>
+</div></header>
+<main>
+  <section id="signed-out" hidden>
+    <h2>Your meters, in one place</h2>
+    <p>Sign in to see your latest readings.</p>
+    <a class="button" href="/login">Sign in</a>
+  </section>
+  <section id="signed-in" hidden>
+    <h2 id="who"></h2>
+    <p id="note">Your latest readings.</p>
+    <ul id="meters"></ul>
+  </section>
+  <p id="problem" role="alert" hidden></p>
+</main>
+<script type="module">
+  const at = (id) => document.getElementById(id);
+  const add = (parent, tag, text = "") => {
+    const element = parent.appendChild(document.createElement(tag));
+    element.textContent = text;
+    return element;
+  };
+
+  function show(meter) {
+    const card = add(at("meters"), "li");
+    const name = add(card, "div");
+    add(name, "h3", meter.kind);
+    add(name, "small", meter.address);
+    add(name, "small", `Meter ${meter.id}, read on ${meter.read_on}`);
+    const dial = add(card, "div");
+    dial.className = "dial";
+    dial.setAttribute("role", "img");
+    dial.setAttribute("aria-label", `${meter.reading} ${meter.unit}`);
+    for (const digit of String(meter.reading).padStart(5, "0")) add(dial, "b", digit);
+    add(dial, "span", meter.unit);
+  }
+
+  try {
+    const [me, meters] = await Promise.all([fetch("/me"), fetch("/meters")]);
+    if (me.status === 401) {
+      at("signed-out").hidden = false;
+    } else {
+      at("who").textContent = (await me.json()).name;
+      if (meters.ok) (await meters.json()).data.forEach(show);
+      else at("note").textContent = "We couldn't get your meters. If you're a customer, try again in a few minutes.";
+      at("signed-in").hidden = at("sign-out").hidden = false;
+    }
+  } catch (error) {
+    console.error(error);
+    at("problem").textContent = "The app didn't answer as expected. Reload the page to try again.";
+    at("sign-out").hidden = at("problem").hidden = false;
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+kind: rest
+path: /
+entities:
+  - name: meters            # GET /meters
+    observe: meter
+    params: { columns: [id, kind, address, reading, unit, read_on], default_sort: kind }
+    methods: [list]
+actions: [caller]
+# Everyone at the portal comes from its one address. By default ten refusals would use up its
+# allowance, and customers would wait too.
+auth_rate_limit: { per_second: 20, burst: 200 }
+auth:
+  oidc:
+    token: access           # an access token, never the ID token of someone's sign-in
+    trust:
+      - issuer: "${profile.issuer}"        # ISSUER in start.sh
+        audience: meters    # issued for this API, not for another one
+        resolve: caller

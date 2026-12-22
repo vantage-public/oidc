@@ -1,0 +1,5 @@
+# The Meter API, called as whoever is signed in.
+type: api-client
+url: "${profile.meters_url}"               # METERS_URL in start.sh
+auth: { type: bearer, token: "${session.access_token}" }
+response_key: data
