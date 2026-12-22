@@ -1,0 +1,11 @@
+# The team. `iss` and `sub` name the account at the provider that is theirs: empty until they
+# first sign in, then written by `session.link_identity`.
+datasource: main
+title: Person
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title] }
+  email: { type: string }
+  role: { type: string }
+  iss: { type: string }
+  sub: { type: string }

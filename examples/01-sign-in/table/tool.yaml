@@ -1,0 +1,7 @@
+datasource: main
+title: Tool
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title] }
+  shelf: { type: string }
+  borrowed_by: { type: string }

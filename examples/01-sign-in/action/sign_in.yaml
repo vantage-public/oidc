@@ -1,0 +1,14 @@
+# Runs once the provider has signed someone in. It decides whether they may enter, and as whom.
+kind: script
+params: { id_token: { type: string }, provider: { type: string } }
+returns: { token: { type: string } }
+body: |
+  let who = session.check_id_token(args.id_token);
+  let id = session.find_identity(who);
+  if id == () {
+    // Their first time here: an invite says which person they are.
+    let invited = table("invite").where("email", who.email.to_lower()).first();
+    if invited == () { fail(`${who.email} has no access`); }
+    id = session.link_identity(invited.person_id, who);
+  }
+  #{ token: session.create(id, #{ role: session.identity(id).role }) }
