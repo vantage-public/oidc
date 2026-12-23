@@ -13,3 +13,4 @@ The provider in `provider/` is Keycloak, for demo use only: development mode, pl
 - [05-token-relay](examples/05-token-relay/README.md): a portal passes the customer's access token on to another app's API.
 - [06-mcp](examples/06-mcp/README.md): library members use the app from their own AI agent, signed in as themselves.
 - [07-two-sso-providers](examples/07-two-sso-providers/README.md): two branches, each with its own SSO provider, and everyone sees their own branch's equipment.
+- [08-one-time-code](examples/08-one-time-code/README.md): a family safe that opens only for someone who signed in with a one-time code.

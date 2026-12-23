@@ -1,0 +1,9 @@
+datasource: main
+title: Item
+columns:
+  id: { type: string, flags: [id] }
+  icon: { type: string }
+  name: { type: string, flags: [title] }
+invariants:
+  id:            # on every read and write, whichever API or action makes it
+    script: if !session.code_used { fail("The safe opens only with a one-time code."); }

@@ -1,0 +1,4 @@
+# GET /api/me: who is signed in.
+kind: script
+body: |
+  #{ name: session.identity(session.person_id).name, code_used: session.code_used }

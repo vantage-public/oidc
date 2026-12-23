@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Maya's phone</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         gap: .4rem; background: linear-gradient(160deg, #24304a, #131a2a); color: #eef2fb; font: 15px/1.4 system-ui, sans-serif; }
+  small { color: #9fadc9; }
+  output { font-size: 2.1rem; font-weight: 600; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+  svg { width: 46px; height: 46px; margin-top: .6rem; transform: rotate(-90deg); }
+  circle { fill: none; stroke-width: 5; stroke: #35425f; }
+  #left { stroke: #6fd3a8; stroke-linecap: round; }
+  .soon #left { stroke: #ff9b7a; }
+</style>
+</head>
+<body>
+<strong>Family safe</strong>
+<small>maya@example.com</small>
+<output id="code" aria-live="off">······</output>
+<svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="19"/><circle id="left" cx="23" cy="23" r="19" pathLength="30" stroke-dasharray="30"/></svg>
+<small id="seconds"></small>
+<script type="module">
+  // Stands in for the authenticator app on Maya's phone: the usual sum (RFC 6238) over the time and
+  // a key only the phone and the provider have. The demo's key is in provider/realm/safe.json.
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("demo-only-phone-key"),
+    { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+
+  async function codeAt(step) {
+    const time = new DataView(new ArrayBuffer(8));
+    time.setBigUint64(0, BigInt(step));
+    const sum = new DataView(await crypto.subtle.sign("HMAC", key, time));
+    const number = sum.getUint32(sum.getUint8(19) & 15) & 0x7fffffff;
+    return String(number % 1_000_000).padStart(6, "0");
+  }
+
+  const at = (id) => document.getElementById(id);
+  let shown;
+  async function tick() {
+    const now = Date.now() / 1000, step = Math.floor(now / 30), left = 30 - (now % 30);
+    if (step !== shown) {
+      shown = step;
+      const code = await codeAt(step);
+      at("code").textContent = `${code.slice(0, 3)} ${code.slice(3)}`;
+    }
+    at("left").style.strokeDashoffset = 30 - left;
+    at("seconds").textContent = `new code in ${Math.ceil(left)} s`;
+    document.body.classList.toggle("soon", left < 6);
+  }
+  tick();
+  setInterval(tick, 250);
+</script>
+</body>
+</html>

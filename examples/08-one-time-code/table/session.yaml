@@ -1,0 +1,10 @@
+# One row per signed-in browser. `sign_in` sets `code_used`, Vantage writes the rest.
+datasource: main
+title: Session
+columns:
+  id: { type: string, flags: [id] }
+  person_id: { type: string, references: person }
+  code_used: { type: bool }
+  created_at: { type: timestamp }
+  last_seen_at: { type: timestamp }
+  id_token: { type: string }           # `logout_at_provider` shows it to the provider
