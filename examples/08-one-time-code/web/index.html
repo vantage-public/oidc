@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family safe</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#eef1f4, #14181d);
+    --text: light-dark(#1d2630, #e8edf3);
+    --quiet: light-dark(#5d6b7a, #9aa8b8);
+    --accent: light-dark(#0b6b53, #6fd3a8);
+    --on-accent: light-dark(#ffffff, #06231a);
+    --line: light-dark(#cfd7df, #323b46);
+  }
+  * { box-sizing: border-box; }
+  body { overflow-x: clip; margin: 0; padding: 2rem 1.25rem; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  h1 { margin: 0 0 1.5rem; font-size: 1.25rem; text-align: center; }
+  main { max-width: 56rem; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2.5rem 5rem; }
+  figure { margin: 0; text-align: center; }
+  figcaption { margin-top: .75rem; color: var(--quiet); }
+
+  .phone { width: 200px; height: 390px; padding: 34px 9px 22px; border-radius: 32px; background: #0b0d11;
+           box-shadow: 0 14px 34px #0004, inset 0 0 0 2px #333a45; }
+  .phone iframe { width: 100%; height: 100%; border: 0; border-radius: 12px; }
+
+  .safe { position: relative; width: 390px; max-width: 88vw; aspect-ratio: 1; padding: 26px; border-radius: 22px;
+          background: linear-gradient(145deg, #596674, #323c47); box-shadow: 0 18px 40px #0005, inset 0 0 0 3px #727f8d; perspective: 1600px; }
+  .inside { height: 100%; padding: 1.1rem 1.25rem; border-radius: 8px; background: #1b1511; color: #f6e9d8;
+            box-shadow: inset 0 0 34px #000; }
+  .inside ul { margin: 0; padding: 0; list-style: none; }
+  .inside li { display: flex; align-items: center; gap: .9rem; padding: .44rem 0; border-bottom: 3px solid #59422c; opacity: 0; }
+  .inside li span { font-size: 1.6rem; line-height: 1.35; }
+  .inside button { margin-left: auto; padding: .2rem .7rem; border-color: #8a6a49; color: inherit; font-size: .875rem; }
+  .inside button:focus-visible { outline-color: #6fd3a8; }
+  .open .inside li { opacity: 1; transition: opacity .5s .7s; }
+  .door { position: absolute; inset: 26px; border-radius: 8px; background: linear-gradient(145deg, #8492a1, #55616e);
+          box-shadow: inset 0 0 0 3px #97a4b2, 0 3px 12px #0006; transform-origin: right; transition: transform 1.3s cubic-bezier(.5, 0, .2, 1);
+          transform-style: preserve-3d; display: grid; place-items: center; }
+  .open .door { transform: rotateY(100deg); pointer-events: none; }
+  .wheel, .lamp { backface-visibility: hidden; }
+  .wheel { width: 150px; transition: transform .8s; }
+  .open .wheel { transform: rotate(200deg); }
+  .lamp { position: absolute; top: 18px; left: 18px; width: 15px; height: 15px; border-radius: 50%; background: #ff6a55; box-shadow: 0 0 12px #ff6a55; }
+  .open .lamp { background: #6fe3ae; box-shadow: 0 0 12px #6fe3ae; }
+
+  .panel { flex-basis: 100%; min-height: 6.5rem; text-align: center; }
+  .panel p { margin: 0 0 1rem; font-size: 1.125rem; }
+  button { padding: .6rem 1.4rem; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+  button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  form { margin: 0; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .door, .wheel, .open .inside li { transition: none; } }
+</style>
+</head>
+<body>
+<h1>The family safe</h1>
+<main>
+  <figure>
+    <div class="phone"><iframe src="/phone.html" title="Maya's phone, showing a one-time code"></iframe></div>
+    <figcaption>Maya's phone</figcaption>
+  </figure>
+  <figure>
+    <div class="safe" id="safe">
+      <div class="inside"><ul id="contents"></ul></div>
+      <div class="door">
+        <i class="lamp"></i>
+        <svg class="wheel" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="#2c343d" stroke-linecap="round">
+          <circle cx="50" cy="50" r="42" stroke-width="7"/>
+          <path stroke-width="8" d="M50 50V9M50 50l35.5 20.5M50 50 14.500 70.500"/>
+          <circle cx="50" cy="50" r="13" fill="#c9d2db" stroke-width="4"/>
+        </svg>
+      </div>
+    </div>
+    <figcaption>The safe</figcaption>
+  </figure>
+  <section class="panel">
+    <p id="message" role="status"></p>
+    <button id="open" class="main" hidden>Open the safe</button>
+    <form id="lock" method="post" action="/api/logout" hidden><button id="lock-button">Lock it</button></form>
+  </section>
+</main>
+<script type="module">
+  const at = (id) => document.getElementById(id);
+  const say = (text) => { at("message").textContent = text; };
+  // An answer that never came counts as one that isn't ok.
+  const ask = (path, options) => fetch(path, options).catch(() => ({ ok: false }));
+  const trouble = "The app didn't answer as expected. Reload the page to try again.";
+
+  let latest = 0;
+
+  async function look() {
+    const mine = ++latest;                      // a later look makes this one's answers stale
+    // Shut it first: someone else may have signed in, or out, in another tab.
+    at("safe").classList.remove("open");
+    at("contents").replaceChildren();
+    const answer = await ask("/api/me");
+    const me = answer.ok ? await answer.json() : null;
+    if (mine !== latest) return;
+    if (!me && answer.status !== 401) return say(trouble);
+    at("open").hidden = Boolean(me);
+    at("lock").hidden = !me;
+    if (!me) return say("Locked. It takes a password and the code on Maya's phone.");
+    at("lock-button").textContent = me.code_used ? "Lock it" : "Try as someone else";
+    at("lock-button").focus();
+
+    // The server decides: without a code it doesn't say what is inside.
+    const contents = await ask("/api/contents");
+    const items = contents.ok ? (await contents.json()).data : [];
+    if (mine !== latest) return;
+    if (contents.status === 403) return say(`${me.name}, your password is right, but the safe also wants a one-time code.`);
+    if (!contents.ok) return say(trouble);
+    at("contents").replaceChildren(...items.map((item) => {
+      const line = document.createElement("li"), icon = document.createElement("span"), out = document.createElement("button");
+      icon.textContent = item.icon;
+      out.textContent = "Take out";
+      out.setAttribute("aria-label", `Take out: ${item.name}`);
+      out.onclick = () => takeOut(item, line);
+      line.append(icon, item.name, out);
+      return line;
+    }));
+    at("safe").classList.add("open");
+    say(`Open. Welcome, ${me.name}.`);
+  }
+
+  async function takeOut(item, line) {
+    const mine = latest;
+    const answer = await ask(`/api/contents/${item.id}`, { method: "DELETE" });
+    if (mine !== latest) return;
+    if (answer.status === 401 || answer.status === 403) return look();   // signed out meanwhile
+    if (!answer.ok && answer.status !== 404) return say(trouble);        // 404: already gone
+    const next = line.nextElementSibling ?? line.previousElementSibling;
+    line.remove();
+    say(`Taken out: ${item.name}.${next ? "" : " The safe is empty."}`);
+    (next?.querySelector("button") ?? at("lock-button")).focus();
+  }
+
+  // The provider's form opens in a window of its own: it refuses to be shown inside another page,
+  // so that nobody can put a fake page around it.
+  at("open").addEventListener("click", () => {
+    const place = `popup,width=720,height=760,left=${screenX + outerWidth - 760},top=${screenY + 90}`;
+    if (!open("/api/login?return_to=/signed-in.html", "sign-in", place)) location.href = "/api/login?return_to=/";
+    else say("Sign in as maya with the password demo, then type the code from the phone. Each code works once.");
+  });
+
+  // The popup and the other tabs with this page tell each other when someone signs in or out.
+  const tabs = new BroadcastChannel("sign-in");
+  tabs.onmessage = look;
+  await look();
+  if (at("lock").hidden) tabs.postMessage("signed out");
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+kind: rest
+path: /api                 # /api/login, /api/callback and /api/logout; the pages keep the rest of `/`
+entities:
+  - name: contents         # GET /api/contents, DELETE /api/contents/{id}
+    observe: item
+    params: { columns: [icon, name], default_sort: id }
+    methods: [list, delete]
+routes:
+  GET /me: me
+actions: [sign_in, me]
+auth:
+  session: { sign_in: [sign_in], login: true }

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Signed in</title>
+<p>Signed in. You can close this window.</p>
+<script>
+  // The popup ends here: tell the page with the safe, and close.
+  new BroadcastChannel("sign-in").postMessage("done");
+  window.close();
+</script>
+</html>

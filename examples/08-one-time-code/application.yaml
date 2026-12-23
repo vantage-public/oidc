@@ -1,0 +1,12 @@
+oidc_provider:
+  issuer: "${profile.issuer}"              # ISSUER in start.sh
+  client_id: safe
+  client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in start.sh
+  authorize_params: { prompt: login }      # a new password and code each time
+  logout_at_provider: true
+session:
+  table: session
+  identity: person
+  fields:
+    person_id: {}
+    code_used: {}                          # did they enter a one-time code? set at sign-in

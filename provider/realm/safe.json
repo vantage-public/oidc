@@ -1,0 +1,113 @@
+{
+  "realm": "safe",
+  "displayName": "The family safe",
+  "enabled": true,
+  "bruteForceProtected": true,
+  "failureFactor": 10,
+  "quickLoginCheckMilliSeconds": 0,
+  "requiredActions": [
+    { "alias": "CONFIGURE_TOTP", "name": "Configure OTP", "providerId": "CONFIGURE_TOTP", "enabled": false, "defaultAction": false, "priority": 10 },
+    { "alias": "UPDATE_PASSWORD", "name": "Update Password", "providerId": "UPDATE_PASSWORD", "enabled": true, "defaultAction": false, "priority": 30 },
+    { "alias": "VERIFY_EMAIL", "name": "Verify Email", "providerId": "VERIFY_EMAIL", "enabled": true, "defaultAction": false, "priority": 50 },
+    { "alias": "VERIFY_PROFILE", "name": "Verify Profile", "providerId": "VERIFY_PROFILE", "enabled": true, "defaultAction": false, "priority": 90 }
+  ],
+  "browserFlow": "password, then a code",
+  "authenticationFlows": [
+    {
+      "alias": "password, then a code",
+      "description": "The code is asked of everyone who has a phone set up",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-cookie", "requirement": "ALTERNATIVE", "priority": 10 },
+        { "flowAlias": "sign-in forms", "authenticatorFlow": true, "requirement": "ALTERNATIVE", "priority": 20 }
+      ]
+    },
+    {
+      "alias": "sign-in forms",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-username-password-form", "authenticatorConfig": "say pwd", "requirement": "REQUIRED", "priority": 10 },
+        { "flowAlias": "code from the phone", "authenticatorFlow": true, "requirement": "CONDITIONAL", "priority": 20 }
+      ]
+    },
+    {
+      "alias": "code from the phone",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "conditional-user-configured", "requirement": "REQUIRED", "priority": 10 },
+        { "authenticator": "auth-otp-form", "authenticatorConfig": "say otp", "requirement": "REQUIRED", "priority": 20 }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    { "alias": "say pwd", "config": { "default.reference.value": "pwd", "default.reference.maxAge": "60" } },
+    { "alias": "say otp", "config": { "default.reference.value": "otp", "default.reference.maxAge": "60" } }
+  ],
+  "clients": [
+    {
+      "clientId": "safe",
+      "name": "08 One-time code",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "demo-only-safe-client-secret-never-reuse",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["http://safe.localhost:8108/api/callback"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://safe.localhost:8108/"
+      },
+      "protocolMappers": [
+        {
+          "name": "how they signed in",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "config": { "id.token.claim": "true" }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "b7c1d9e4-6a25-4f38-8d10-3e5f7a9b1c01",
+      "username": "maya",
+      "email": "maya@example.com",
+      "emailVerified": true,
+      "firstName": "Maya",
+      "lastName": "Lind",
+      "enabled": true,
+      "credentials": [
+        { "type": "password", "value": "demo", "temporary": false },
+        {
+          "type": "otp",
+          "userLabel": "Maya's phone",
+          "secretData": "{\"value\":\"demo-only-phone-key\"}",
+          "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"period\":30,\"algorithm\":\"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
+      "id": "b7c1d9e4-6a25-4f38-8d10-3e5f7a9b1c02",
+      "username": "omar",
+      "email": "omar@example.com",
+      "emailVerified": true,
+      "firstName": "Omar",
+      "lastName": "Haddad",
+      "enabled": true,
+      "credentials": [
+        { "type": "password", "value": "demo", "temporary": false }
+      ]
+    }
+  ]
+}
