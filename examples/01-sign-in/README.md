@@ -112,7 +112,7 @@ Who is invited, and the roles. The invite is read only on the first sign-in, so 
 ## Before you deploy
 
 - Register the app at your own provider with the redirect address `https://<your host>/callback`. Set `ISSUER`, and `client_id` in `application.yaml`, to match.
-- Set `SECRET_OIDC_CLIENT` from your secret store: 32 characters or more, never the demo one.
+- Set `SECRET_OIDC_CLIENT` from your secret store: 32 characters or more, never the demo one. Or [sign in without a client secret](../../docs/no-client-secret.md).
 - Don't use `start.sh`, which is for this machine only. Run `vantage-server --static web`, without `--localhost`, behind https.
 
 ## Tests

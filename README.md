@@ -4,6 +4,8 @@ Small examples of OpenID Connect sign-in, built with Vantage.
 
 The provider in `provider/` is Keycloak, for demo use only: development mode, plain http, published passwords.
 
+When you deploy an app of your own, it can [sign in without a client secret](docs/no-client-secret.md).
+
 ## Examples
 
 - [01-sign-in](examples/01-sign-in/README.md): invited people sign in and see the team's tools.
