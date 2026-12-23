@@ -1,0 +1,10 @@
+datasource: main
+title: Equipment
+columns:
+  id: { type: string, flags: [id] }
+  branch: { type: string }
+  name: { type: string, flags: [title] }
+  taken_by: { type: string }
+invariants:
+  branch:        # a person sees and takes only what is at their own branch
+    script: table.where("branch", session.branch);

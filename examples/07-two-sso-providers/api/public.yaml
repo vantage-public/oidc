@@ -1,0 +1,15 @@
+kind: rest
+path: /
+entities:
+  - name: equipment         # GET /equipment
+    observe: equipment
+    params: { columns: [id, name, taken_by], default_sort: name }
+    methods: [list]
+    actions: { take: take }       # POST /equipment/{id}/take
+routes:
+  GET /me: me
+actions: [sign_in, me, take]
+auth:
+  session:
+    sign_in: [sign_in]
+    login: { providers: [emea, america] }   # /login/emea and /login/america

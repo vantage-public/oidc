@@ -1,0 +1,5 @@
+# GET /me: who is signed in, and at which branch.
+kind: script
+body: |
+  let me = session.identity(session.person_id);
+  #{ id: session.person_id, name: me.name, email: me.email, branch: session.branch }
