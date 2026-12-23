@@ -1,0 +1,10 @@
+# POST /equipment/{id}/take: `row` is one of the person's own branch, by the table's rule.
+kind: script
+table: equipment
+atomic: true     # as in 03-roles: on SQLite, two people can't take the same item
+body: |
+  let item = table("equipment").get(row.id);
+  if item.taken_by != () { fail(`${item.taken_by} already has it.`); }
+  let name = session.identity(session.person_id).name;
+  table("equipment").patch(row.id, #{ taken_by: name });
+  #{ taken_by: name }

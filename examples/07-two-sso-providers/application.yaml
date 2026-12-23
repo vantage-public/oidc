@@ -1,0 +1,15 @@
+oidc_providers:                               # one per branch; the name is the branch's id
+  emea:
+    issuer: "${profile.emea_issuer}"          # EMEA_ISSUER in start.sh
+    client_id: equipment
+    client_secret: "${secret.emea_client}"    # SECRET_EMEA_CLIENT in start.sh
+  america:
+    issuer: "${profile.america_issuer}"
+    client_id: equipment
+    client_secret: "${secret.america_client}"
+session:
+  table: session
+  identity: person
+  fields:
+    person_id: {}
+    branch: {}

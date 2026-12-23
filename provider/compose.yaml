@@ -1,4 +1,4 @@
-# The OpenID provider every basic example signs in at: Keycloak, with the realm in realm/.
+# The OpenID provider every basic example signs in at: Keycloak, with the realms in realm/.
 # Demo only: development mode, plain http, published passwords. Only this machine reaches it.
 # `docker compose down` forgets every change made in it.
 name: vantage-oidc-provider

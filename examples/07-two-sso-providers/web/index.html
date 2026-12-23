@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipment cupboard</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#eef2f7, #11161d);
+    --card: light-dark(#ffffff, #1a212b);
+    --text: light-dark(#17212e, #e6edf5);
+    --quiet: light-dark(#5a6879, #98a6b7);
+    --line: light-dark(#d5dde7, #2d3744);
+    --accent: light-dark(#1f55a5, #8ab8ff);
+    --on-accent: light-dark(#ffffff, #0c1a2e);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0 1.25rem 2rem; background: var(--page); color: var(--text);
+         font: 16px/1.5 system-ui, sans-serif; }
+  header, main { max-width: 44rem; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; padding: 1.5rem 0; }
+  h1 { margin: 0 auto 0 0; font-size: 1.25rem; }
+  h2 { margin: 0 0 1rem; font-size: 1.5rem; }
+  .who { text-align: right; line-height: 1.3; }
+  .who small { display: block; color: var(--quiet); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  .choose { padding: 3rem 1.5rem; text-align: center; }
+  .choose p { margin: 1rem 0 0; color: var(--quiet); }
+  .branches { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+  button, .button { display: inline-block; padding: .5rem 1rem; border: 1px solid var(--line);
+                    border-radius: 8px; background: var(--card); color: var(--text);
+                    font: inherit; text-decoration: none; cursor: pointer; }
+  .button, li button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .button { min-width: 9rem; padding: .8rem 1.5rem; }
+  :is(button, .button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+       min-height: 4rem; padding: .7rem 1.25rem; }
+  li + li { border-top: 1px solid var(--line); }
+  li span { color: var(--quiet); }
+  #problem { color: var(--accent); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Equipment cupboard</h1>
+  <div id="who" class="who" hidden><span id="name"></span><small id="email"></small></div>
+  <form id="sign-out" method="post" action="/logout" hidden><button>Sign out</button></form>
+</header>
+<main>
+  <section id="signed-out" class="card choose" hidden>
+    <h2>Which branch are you at?</h2>
+    <div class="branches">
+      <a class="button" href="/login/emea">EMEA</a>
+      <a class="button" href="/login/america">America</a>
+    </div>
+    <p>You sign in with your branch's own account.</p>
+  </section>
+  <section id="signed-in" hidden>
+    <h2 id="branch"></h2>
+    <ul id="equipment" class="card"></ul>
+  </section>
+  <p id="problem" role="alert" hidden></p>
+</main>
+<script type="module">
+  const at = (id) => document.getElementById(id);
+  const ask = async (path, options) => {
+    const answer = await fetch(path, options);
+    if (answer.status === 401) return null;
+    const body = await answer.json().catch(() => ({}));
+    if (!answer.ok) throw new Error(body.detail ?? "The app didn't answer as expected. Reload the page to try again.");
+    return body;
+  };
+  const add = (parent, tag, text = "") => {
+    const element = parent.appendChild(document.createElement(tag));
+    element.textContent = text;
+    return element;
+  };
+  const report = (error) => {
+    console.error(error);
+    at("problem").textContent = error.message;
+    at("problem").hidden = false;
+  };
+  const BRANCHES = { emea: "EMEA", america: "America" };
+
+  function show(item) {
+    const row = add(at("equipment"), "li");
+    add(row, "div", item.name);
+    if (item.taken_by) {
+      add(row, "span", `${item.taken_by} has it`);
+      return;
+    }
+    const button = add(row, "button", "Take");
+    button.setAttribute("aria-label", `Take: ${item.name}`);
+    button.onclick = async () => {
+      at("problem").hidden = button.disabled = true;
+      try {
+        if (!await ask(`/equipment/${item.id}/take`, { method: "POST" })) return location.reload();
+      } catch (error) {
+        report(error);
+      }
+      await list().catch(report);
+    };
+  }
+
+  async function list() {
+    const equipment = await ask("/equipment");
+    if (!equipment) return false;
+    at("equipment").replaceChildren();
+    for (const item of equipment.data) show(item);
+    return true;
+  }
+
+  try {
+    const me = await ask("/me");
+    if (me && await list()) {
+      at("name").textContent = me.name;
+      at("email").textContent = me.email;
+      at("branch").textContent = `${BRANCHES[me.branch] ?? me.branch} branch`;
+      at("who").hidden = at("signed-in").hidden = at("sign-out").hidden = false;
+    } else {
+      at("signed-out").hidden = false;
+    }
+  } catch (error) {
+    report(error);
+  }
+</script>
+</body>
+</html>
