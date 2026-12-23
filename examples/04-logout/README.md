@@ -16,7 +16,7 @@ Consoles around Elm Row Hospital tell doctors where to go next. A doctor walks u
 
 ## Run it
 
-As in [01](../01-sign-in/README.md), including a `vantage-server` with `login:`, which no release has yet. The first line is only needed if Keycloak runs from an earlier checkout:
+As in [01](../01-sign-in/README.md). The first line is only needed if Keycloak runs from an earlier checkout:
 
 ```sh
 docker compose -f ../../provider/compose.yaml down

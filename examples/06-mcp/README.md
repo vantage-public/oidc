@@ -89,6 +89,8 @@ In `provider/realm/vantage-oidc.json`, `library-agent` is a public client: it ru
 ## Good to know
 
 - The access token lasts 2 minutes. Claude Code renews it itself. After 30 minutes without use, the member signs in again.
+- End Maya's sign-in at the provider, and a token their agent already has still works for up to 3 minutes: the 2 of the token, and one because clocks differ. Take away their library card, and it can work for up to 2. The logout in [04](../04-logout/README.md) doesn't reach the token, because the agent has no session in the app.
+- To refuse such a token at once, the app has to ask the provider about it on every request. Vantage can do that with `auth: bearer:` and an action of your own, which must also check that the token was made for this app. But then each request waits for the provider, and agents aren't told where to sign in. A short-lived token is usually enough.
 - Here every agent uses one fixed client id, so the member has to be given it. A provider can also let agents register themselves.
 - A refusal is logged with the member's account. So `renew` doesn't name the book in it: what someone reads is private.
 
