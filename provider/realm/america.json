@@ -1,0 +1,44 @@
+{
+  "realm": "america",
+  "displayName": "America branch",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "equipment",
+      "name": "07 Two SSO providers",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "demo-only-america-client-secret-never-reuse",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://equipment.localhost:8107/callback/america"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "e8d2f6b7-1c49-4a3e-9b75-0f4a6c8d2e01",
+      "username": "omar",
+      "email": "omar@example.com",
+      "emailVerified": true,
+      "firstName": "Omar",
+      "lastName": "Haddad",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# One row per signed-in browser. Vantage writes `provider`, `created_at` and `last_seen_at`.
+datasource: main
+title: Session
+columns:
+  id: { type: string, flags: [id] }
+  person_id: { type: string, references: person }
+  branch: { type: string }
+  provider: { type: string }
+  created_at: { type: timestamp }
+  last_seen_at: { type: timestamp }

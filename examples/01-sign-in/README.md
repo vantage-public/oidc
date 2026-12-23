@@ -16,7 +16,7 @@ Your team signs in with accounts they already have at an OpenID provider. The pr
 
 ## Run it
 
-You need Docker, `sqlite3` and a `vantage-server` that has `login:`. No release has it yet. In this folder:
+You need Docker, `sqlite3` and `vantage-server` 1.21.4 or later. In this folder:
 
 ```sh
 ./start.sh
