@@ -1,0 +1,17 @@
+# Forget one printer: its offline session ends, and with it every refresh token it holds. Its
+# last access token still works until it expires. `idp::forget_device` takes any offline
+# session, so first check that the id is a printer's, as `printers` lists them.
+kind: script
+description: Sign a label printer out, by the id `printers` lists. It asks for a new code next time.
+params:
+  id: { type: string }
+body: |
+  let whose = ();
+  for person in table("desk_person").list() {
+    for s in idp::sessions(person.id) {
+      if s.id == args.id && s.kind == "offline" && s.client == "label-printer" { whose = person.name; }
+    }
+  }
+  if whose == () { fail("No printer is signed in with that id."); }
+  idp::forget_device(args.id);
+  #{ forgotten: whose }

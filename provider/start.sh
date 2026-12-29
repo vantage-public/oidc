@@ -16,12 +16,20 @@ answers() {
   curl --silent --fail --max-time 1 "http://127.0.0.1:$1/.well-known/openid-configuration" >/dev/null
 }
 
-# serve <project> <api> <port> [VAR=value...]: one realm, in the background.
+# serve <project> <api> <port> [VAR=value...]: one realm, in the background. Realm
+# vantage_oidc of the full provider also serves its device desk (idp/api/desk.yaml) on 8199, in
+# the same process: the desk's `idp::` functions reach only the provider beside them.
 serve() {
   project=$1 api=$2 port=$3
   shift 3
   answers "$port" && return 0
-  env "$@" "$server" --project "$project" --api "$api" --localhost --port "$port" \
+  if [ "$project:$api" = idp:vantage_oidc ]; then
+    listen="--api $api=127.0.0.1:$port --api desk=127.0.0.1:8199"
+  else
+    listen="--api $api --port $port"
+  fi
+  # shellcheck disable=SC2086 # $listen is several arguments
+  env "$@" "$server" --project "$project" $listen --localhost \
     >"run/$project-$api.log" 2>"run/$project-$api.err" &
   echo $! >"run/$project-$api.pid"
 }

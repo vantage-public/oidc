@@ -1,0 +1,8 @@
+# Runs for a printer's token that passed every check: who approved its code, and do they pick
+# on this floor?
+kind: script
+params: { claims: { type: json } }
+body: |
+  let id = session.find_identity(args.claims);     // by the person's `iss` and `sub`
+  if id == () { fail("You don't pick on this floor. Ask your supervisor."); }
+  #{ picker_id: id, picker_name: table("picker").get(id).name }

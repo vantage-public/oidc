@@ -23,3 +23,9 @@ oidc_providers:
     issuer: http://localhost:8184
     client_id: vantage-idp
     client_secret: "${secret.upstream_client}"
+# The device desk (api/desk.yaml) takes a supervisor's access token; action/supervisor.yaml says
+# whose it is.
+session:
+  identity: vantage_oidc_person
+  fields:
+    supervisor: {}

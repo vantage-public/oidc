@@ -18,7 +18,7 @@ Every `start.sh` reads `PROVIDER`:
 PROVIDER=idp VANTAGE_SERVER=/path/to/enterprise/vantage-server ./start.sh
 ```
 
-Both need a vantage-server built with Vantage Enterprise (`--all-features`). Each realm runs as its own vantage-server on its own port: the mocks on 8181 to 8184, the IdPs on 8191 to 8194. They keep running after the app stops. Stop them with `../../provider/stop.sh`. Their logs are in `provider/run/`.
+Both need a vantage-server built with Vantage Enterprise (`--all-features`). Each realm runs as its own vantage-server on its own port: the mocks on 8181 to 8184, the IdPs on 8191 to 8194. The IdP of realm `vantage-oidc` also serves 09's device desk, on 8199. They keep running after the app stops. Stop them with `../../provider/stop.sh`. Their logs are in `provider/run/`.
 
 With either one, the apps are at `http://127.0.0.1:<port>`, not `*.localhost`: the provider takes only loopback addresses for redirects, and `*.localhost` doesn't count. The clients have no secret at the provider. The app still sends one, and the provider ignores it.
 
@@ -34,3 +34,4 @@ Each example's README says what differs there. What can't work yet is in [CONCER
 - [06-mcp](examples/06-mcp/README.md): library members use the app from their own AI agent, signed in as themselves.
 - [07-two-sso-providers](examples/07-two-sso-providers/README.md): two branches, each with its own SSO provider, and everyone sees their own branch's equipment.
 - [08-one-time-code](examples/08-one-time-code/README.md): a family safe that opens only for someone who signed in with a one-time code.
+- [09-device-code](examples/09-device-code/README.md): a label printer with no keyboard signs in with a code a picker approves on their phone, and a supervisor can forget it.

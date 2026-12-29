@@ -1,0 +1,12 @@
+datasource: main
+title: Label
+columns:
+  id: { type: string, flags: [id] }
+  picker_id: { type: string, references: picker }
+  sku: { type: string, flags: [title] }
+  bin: { type: string }
+  quantity: { type: int }
+  printed_at: { type: string }   # written by the database
+invariants:
+  picker_id:   # a printer prints, and lists, in the name of the picker who signed it in
+    script: table.where("picker_id", session.picker_id);

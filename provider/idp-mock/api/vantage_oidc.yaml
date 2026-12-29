@@ -24,3 +24,7 @@ idp:
       email: noor@example.com
       name: Noor Visser
       preferred_username: noor
+    ines:                           # not in Keycloak's realm: 09's tests lock them out
+      email: ines@example.com
+      name: Ines Moreau
+      preferred_username: ines

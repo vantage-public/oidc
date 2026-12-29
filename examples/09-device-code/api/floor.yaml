@@ -1,0 +1,20 @@
+kind: rest
+path: /
+description: >
+  The warehouse floor, for its label printers: a label for each line picked, in the picker's name.
+entities:
+  - name: labels           # GET /labels: what this picker's printer printed
+    observe: label
+    params: { columns: [id, sku, bin, quantity, printed_at], default_sort: printed_at }
+    methods: [list]
+routes:
+  POST /print_label: print_label
+actions: [picker, print_label]
+auth:
+  oidc:
+    token: access          # the printer's access token
+    trust:
+      - issuer: "${profile.issuer}"   # ISSUER in start.sh
+        audience: "${profile.floor_audience}"   # FLOOR_AUDIENCE in start.sh: tokens made for
+                                                # the floor, not for another app
+        resolve: picker
