@@ -6,6 +6,24 @@ The provider in `provider/` is Keycloak, for demo use only: development mode, pl
 
 When you deploy an app of your own, it can [sign in without a client secret](docs/no-client-secret.md).
 
+## Provider
+
+Every `start.sh` reads `PROVIDER`:
+
+- `keycloak`, the default: Keycloak in Docker, as above.
+- `idp-mock`: Vantage's mock identity provider. There are no passwords: you pick a person from a list. The people are in `provider/idp-mock/api/`, one file for each realm.
+- `idp`: Vantage's own identity provider. People, clients and grants are in tables, seeded from `provider/idp/seeds/seed.sql`. It signs people in through an `idp-mock` next to it, so you still pick a person, then press "Continue as".
+
+```sh
+PROVIDER=idp VANTAGE_SERVER=/path/to/enterprise/vantage-server ./start.sh
+```
+
+Both need a vantage-server built with Vantage Enterprise (`--all-features`). Each realm runs as its own vantage-server on its own port: the mocks on 8181 to 8184, the IdPs on 8191 to 8194. They keep running after the app stops. Stop them with `../../provider/stop.sh`. Their logs are in `provider/run/`.
+
+With either one, the apps are at `http://127.0.0.1:<port>`, not `*.localhost`: the provider takes only loopback addresses for redirects, and `*.localhost` doesn't count. The clients have no secret at the provider. The app still sends one, and the provider ignores it.
+
+Each example's README says what differs there. What can't work yet is in [CONCERNS.md](CONCERNS.md), and the tests that can't run are skipped with the concern's number. Run the tests with the same `PROVIDER` as the app.
+
 ## Examples
 
 - [01-sign-in](examples/01-sign-in/README.md): invited people sign in and see the team's tools.

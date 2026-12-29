@@ -1,0 +1,133 @@
+# Concerns
+
+What came up while making `PROVIDER=idp` and `PROVIDER=idp-mock` stand in for Keycloak. Tested with vantage-server 9d708e4 and vantage-lib 4b01bd1, built with `--all-features`. Paths to `vantage-lib/` and `vantage-server/` are in those repositories. Each concern has the example it showed up in, what happened, and a suggestion. The numbers are the ones the skipped tests name.
+
+## C1. One port for each realm
+
+Examples: all, mostly 07.
+
+Keycloak serves four realms under one address, as `/realms/<name>`. A Vantage provider's routes are at the root of its listener. An `idp-mock`'s issuer is `http://<Host header>`, so it can't have a path. One vantage-server serves one API. So each realm is its own process on its own port: the mocks on 8181 to 8184, the IdPs on 8191 to 8194. `provider/start.sh` starts eight processes for `idp`.
+
+Suggestion: let one vantage-server serve several `kind: idp` APIs, each under a path, with the issuer including the path, and let an `idp-mock` take a path prefix.
+
+## C2. `*.localhost` isn't loopback
+
+Examples: 02, 03, 07, 08 (the apps that use `<name>.localhost`).
+
+`is_loopback_uri` in `vantage-lib/vantage-idp/src/directory.rs` accepts only `localhost`, `127.0.0.1` and `[::1]`. A mock's `RedirectRule::AnyLoopback` uses it, so `http://groups.localhost:8102/callback` is refused. The browser resolves `*.localhost` to loopback (RFC 6761). With Vantage's provider the apps run at `http://127.0.0.1:<port>` (`provider/pages.py` `app()`), so they share cookies across ports again, the thing the `*.localhost` names were there to stop. The tests run one app at a time, so they don't show it.
+
+Suggestion: count `*.localhost` as loopback, as browsers do.
+
+## C3. The app has no public-client mode
+
+Examples: all.
+
+The brief asks for clients without secrets (public, PKCE). The IdP's clients have no secret column, and a public client ignores `client_secret`. But the app's `oidc_providers` entry needs `client_secret` or `assertion_file` (`vantage-lib/vantage-spec/src/kinds/oidc.rs`). Discovery doesn't offer `client_secret_basic`, so the app sends the secret in the form body, and the IdP drops it silently. The app's login cookie key is also derived from the secret. So the examples keep `SECRET_OIDC_CLIENT`, and the comments in each `start.sh` say it's ignored.
+
+Suggestion: a `token_auth: none` (PKCE only) mode in the RP, with a cookie key of its own. Or have the IdP refuse a secret sent to a public client instead of ignoring it.
+
+## C4. An idp-mock's emails are always verified, and the setting is dropped silently
+
+Example: 01 (`test_an_unverified_email_is_turned_away`, skipped on idp-mock).
+
+The mock sets `email_verified: true` for everyone. An identity with `email_verified: false` passes the spec check, because the check's list of reserved claims (`vantage-lib/vantage-spec/src/kinds/api/idp.rs:124`, 16 names) is shorter than the engine's (`vantage-lib/vantage-idp/src/engine.rs:35`, 29 names, including `email_verified`, `roles`, `groups`, `name`). The engine then drops it without a word. With `idp`, Noor's row has `email_verified = 0`, and 01 turns her away as with Keycloak.
+
+Suggestion: use one list in both places, so the check refuses a reserved claim. Let a mock identity set `email_verified`.
+
+## C5. An idp-mock's people are fixed
+
+Examples: 01 (changed email), 02 (leaving and joining groups).
+
+A mock's identities are in its API file. Nothing changes them while it runs, and it has no admin API. Tests that change a person at the provider are skipped there. With `idp` they change the rows in `provider/idp/data/directory.db` (`pages.change_email`, `pages.set_groups`) and pass.
+
+Suggestion: none for the mock. That's what a mock is. An admin API for the IdP's directory would let tests stop writing to SQLite.
+
+## C6. One role per grant, never none
+
+Example: 03 (`give_role`, skipped on idp and idp-mock).
+
+A grant row has one `role`. A mock takes the first of an identity's `roles`, or `member`. Keycloak can give Maya `roaster` and `buyer` together. Vantage's provider can't, and Noor, who has no role at Keycloak, gets `member`. The app doesn't know `member`, so the other tests pass.
+
+Suggestion: allow a list of roles in a grant (and on a mock identity), or several grant rows for one client and person.
+
+## C7. `resource` and audiences
+
+Examples: 05, 06.
+
+An `idp-mock` has no `client_by_resource`, so any `resource` gets `error=invalid_target` ("unknown resource"), checked with curl. MCP clients such as Claude Code send `resource` (RFC 8707). So on the mock, 06's test agent leaves it out (`examples/06-mcp/tests/agent.py`) and the API takes `aud = library-agent` (`MCP_AUDIENCE`). With `idp`, the client `library` has `resource = http://127.0.0.1:8106/mcp` and a caller grant for `library-agent`, so `resource` works and `aud` is the MCP address.
+
+05 has no audience mapper to match Keycloak's `meters`. `aud` is the client the token was made for, so `METERS_AUDIENCE` is `energy-portal`. The meters API still refuses tokens made for other apps, but it takes any token made for the portal. The fix would be for the portal to ask for `resource`, which needs a caller grant at the IdP and an `authorize_params` entry in the RP. I left it out to keep 05 the same shape on every provider.
+
+Suggestion: let a mock accept any loopback `resource` and put it in `aud`. Document how to get a token for another API from the IdP.
+
+## C8. No one-time code, and acr can't stand in
+
+Example: 08 (two tests skipped on idp and idp-mock; one IdP-only test checks the safe stays shut).
+
+Decision: on Vantage's provider, the safe stays shut, and the README says why. The IdP has no OTP, so no `amr` has `otp`. A mock sends `["mock"]`. With `idp`, `amr` comes from the upstream (`vantage-lib/vantage-idp/src/upstream.rs:856`, default `["fed"]`), here `["mock"]`. A mock's `acr_levels` are empty, so `requested_acr` is always none. On `idp`, `acr` comes only from `acr_map` or a policy, which can't see whether a second factor was used. The passkey second factor gives `["hwk", "mfa"]`, but it needs a WebAuthn harness for the tests and an issuer with a host name, not `127.0.0.1`. The app's check `contains("otp")` is also Keycloak's value. Entra and Google don't send it either.
+
+Suggestion: let a mock identity set `amr` and `acr` (for example `amr: [pwd, otp]`), so step-up apps can be tested. Have a passkey example with a virtual authenticator.
+
+## C9. The IdP's cookies aren't tied to a port
+
+Examples: all with `idp` (worked round; seen in code, not reproduced).
+
+`idp_sso` and `idp_pending` (`vantage-lib/vantage-idp/src/http.rs:1002-1012`) are set with `Path=/`, and cookies don't care about the port. An `idp` on `127.0.0.1:8191` and its upstream mock on `127.0.0.1:8181` would overwrite each other's cookies in a browser. The setup reaches the IdPs as `127.0.0.1` and their mocks as `localhost` (`provider/idp/application.yaml`), so they're on different hosts.
+
+Suggestion: name the cookies after the issuer, or let the API set a cookie name.
+
+## C10. No admin end-session
+
+Example: 04.
+
+The Keycloak tests end a session with its admin API. The IdP has no way to end a session from outside the process. `pages.end_session` uses the end-session endpoint with `id_token_hint` and no cookie. That ends the session and queues the back-channel call through the outbox, so the test passes, but it's a sign-out, not an admin act.
+
+Suggestion: an admin route or action to end a person's sessions, which also sends back-channel logout.
+
+## C11. An idp-mock has no back-channel logout
+
+Example: 04 (`test_signing_out_at_the_provider_closes_the_console`, skipped on idp-mock).
+
+The mock's clients are made up from the request and have no `backchannel_logout_uri`, so signing out at the mock never reaches the app. The spec for `idp-mock` says it stands in for a real provider. With `idp`, `front-desk` has the URI, and the test passes.
+
+Suggestion: let a mock take a back-channel address for each client id, or call `<redirect origin>/v1/backchannel-logout` when the app asks for it.
+
+## C12. The `keep_tokens` warning is wrong here
+
+Example: 05.
+
+With both providers, vantage-server logs a WARN that `keep_tokens` gets no refresh token and to add `offline_access` (`vantage-server/crates/server/src/oidc_start.rs`). The refresh token comes anyway, and renewing works (05 passes). The warning is based on the scope, not on what the provider gives.
+
+Suggestion: warn only when a sign-in comes back without a refresh token.
+
+## C13. Seeds linked to Keycloak accounts
+
+Examples: 05, 06.
+
+The customers and members were linked by Keycloak's `iss` and `sub`. Mock `sub`s are the identity keys (`maya`), and IdP `sub`s are the person ids. `seed.sh` now rewrites `iss` and `sub` for the chosen provider and writes `data/provider`. `start.sh` seeds again when it changes. Without this, 05 failed 3 of 4 tests with `KeyError: 'data'`.
+
+Suggestion: none for the framework. Apps that link people ahead of time should say which provider the link is for.
+
+## C14. The default link needs a verified email in the directory
+
+Example: 01 with `idp`.
+
+The IdP's default first sign-in links an upstream account to a directory person only when the email is verified there too. Noor's is not, on purpose, so she couldn't sign in at all, and the app never got to turn her away. `provider/idp/lib/realm.rhai` has an `on_first_sign_in` that links by email through `<realm>_person`, as Keycloak would.
+
+Suggestion: say so in the IdP docs, and give the hook an example.
+
+## C15. Compose project name is shared between checkouts
+
+Examples: all with Keycloak.
+
+`provider/compose.yaml` gets its project name from the folder, `provider`, so two checkouts of this repo use the same container. I ran Keycloak with `COMPOSE_PROJECT_NAME=architect-idp-oidc-keycloak` so as not to touch the owner's container. In one test run I forgot the variable. Compose then recreated the owner's stopped container `vantage-oidc-provider-keycloak-1`. It couldn't start, because my container had port 8180, so it is left in the state "Created". Any changes made inside the old container are gone.
+
+Suggestion: set `name: vantage-oidc` in the compose file, or document the variable.
+
+## C16. "Continue as" on every sign-in
+
+Examples: all with `idp`.
+
+A public client gets a "Continue as" page whenever the person didn't choose on the IdP's own picker. With a single upstream they never do, so every sign-in needs one more press. Keycloak goes straight back when the session is already there. The tests press it (`pages.through`).
+
+Suggestion: skip the page when a client is first-party, or make it a client setting.

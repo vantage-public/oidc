@@ -1,0 +1,10 @@
+# The people of realm `vantage_oidc`: who may sign in. See ../seeds/schema.sql.
+datasource: directory
+title: People (vantage_oidc)
+columns:
+  id: { type: string, flags: [id] }
+  username: { type: string }
+  email: { type: string }
+  name: { type: string, flags: [title] }
+  active: { type: bool }
+  email_verified: { type: bool }

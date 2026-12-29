@@ -1,0 +1,8 @@
+# Vantage's identity provider in its local mode: one `kind: idp-mock` API per Keycloak realm in
+# ../realm/, each with that realm's people. Nobody types a password: the sign-in page lists the
+# people, and you pick one. Demo only, and only this machine reaches it.
+#
+# Each API runs as its own vantage-server on its own port (see ../provider.sh), because the mock
+# is its own issuer at the root of its address: http://127.0.0.1:8181, not a path under one.
+profiles:
+  local: { local: true }     # vantage-server serves an idp-mock on a local profile only

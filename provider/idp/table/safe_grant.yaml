@@ -1,0 +1,11 @@
+# The grants of realm `safe`: a role and groups in a client. See ../seeds/schema.sql.
+datasource: directory
+title: Grants (safe)
+columns:
+  id: { type: string, flags: [id] }
+  client: { type: string }
+  person: { type: string }
+  caller: { type: string }
+  role: { type: string }
+  groups: { type: string }
+  delegate: { type: bool }

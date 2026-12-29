@@ -1,0 +1,26 @@
+# The realm `vantage-oidc` (../../realm/vantage-oidc.json), at http://127.0.0.1:8181. Any client id
+# with a redirect on 127.0.0.1 or localhost signs in here, so 01 to 06 need no client list.
+#
+# What differs from the realm: every client gets the groups and the first role (Keycloak gives
+# them to `groups` and `roastery` only), someone without a role gets `member`, and every email
+# counts as verified (Noor's isn't, in Keycloak).
+kind: idp-mock
+idp:
+  theme: { name: Demo provider }
+  identities:
+    maya:
+      email: maya@example.com
+      name: Maya Lind
+      roles: [roaster]
+      groups: [/stage-crew]
+      preferred_username: maya      # any other key is a claim of its own, as Keycloak sends it
+    omar:
+      email: omar@example.com
+      name: Omar Haddad
+      roles: [buyer]
+      groups: [/box-office]
+      preferred_username: omar
+    noor:
+      email: noor@example.com
+      name: Noor Visser
+      preferred_username: noor

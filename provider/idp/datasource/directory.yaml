@@ -1,0 +1,3 @@
+# Who exists: each realm's people, clients and grants. Built by ../seed.sh from seeds/.
+type: sqlite
+url: sqlite:data/directory.db
