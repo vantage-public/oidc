@@ -1,0 +1,8 @@
+# The people of realm `kiosk` again, read-only, for the night manager's desk (../api/kiosk_desk.yaml).
+datasource: directory
+table: kiosk_person
+title: People (kiosk desk)
+columns:
+  id: { type: string, flags: [id] }
+  username: { type: string }
+  name: { type: string, flags: [title] }

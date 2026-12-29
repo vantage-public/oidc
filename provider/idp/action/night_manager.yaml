@@ -1,0 +1,8 @@
+# Runs for a kiosk token that passed every check: is it the night manager's? The role is the
+# person's grant in `kiosk` (../seeds/seed.sql); without a row, the policy makes them a `member`.
+kind: script
+params: { claims: { type: json } }
+body: |
+  let roles = args.claims.roles ?? [];
+  if !("manager" in roles) { fail("Only the night manager can do this."); }
+  #{ manager: args.claims.sub }

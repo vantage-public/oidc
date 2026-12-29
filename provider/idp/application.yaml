@@ -23,9 +23,15 @@ oidc_providers:
     issuer: http://localhost:8184
     client_id: vantage-idp
     client_secret: "${secret.upstream_client}"
+  kiosk:                           # 14: the provider is on `localhost` there, so this is 127.0.0.1
+    issuer: http://127.0.0.1:8185
+    client_id: vantage-idp
+    client_secret: "${secret.upstream_client}"
 # The device desk (api/desk.yaml) takes a supervisor's access token; action/supervisor.yaml says
-# whose it is.
+# whose it is. The night desk (api/kiosk_desk.yaml, 14) takes the night manager's, and
+# action/night_manager.yaml says so.
 session:
   identity: vantage_oidc_person
   fields:
     supervisor: {}
+    manager: {}

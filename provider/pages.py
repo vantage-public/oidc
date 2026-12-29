@@ -27,7 +27,10 @@ KEYCLOAK = "http://localhost:8180"
 PASSWORD = "demo"
 DIRECTORY = Path(__file__).parent / "idp" / "data" / "directory.db"
 # The last digit of each realm's port, as in provider.sh.
-_REALMS = {"vantage-oidc": 1, "emea": 2, "america": 3, "safe": 4}
+_REALMS = {"vantage-oidc": 1, "emea": 2, "america": 3, "safe": 4, "kiosk": 5}
+# 14: the full provider of realm `kiosk` is on `localhost` (passkeys need a host name), so its
+# upstream is reached as 127.0.0.1. No Keycloak realm has that name.
+_ON_LOCALHOST = {"kiosk"}
 
 if PROVIDER not in ("keycloak", "idp", "idp-mock"):
     raise SystemExit(f"PROVIDER={PROVIDER}: use keycloak, idp or idp-mock")
@@ -37,13 +40,17 @@ def issuer(realm: str) -> str:
     """The issuer of a realm, as the apps are told it."""
     if PROVIDER == "keycloak":
         return f"{KEYCLOAK}/realms/{realm}"
+    if PROVIDER == "idp" and realm in _ON_LOCALHOST:
+        return f"http://localhost:819{_REALMS[realm]}"
     return f"http://127.0.0.1:{'818' if PROVIDER == 'idp-mock' else '819'}{_REALMS[realm]}"
 
 
 def upstream(realm: str) -> str:
     """Where the full provider sends people to sign in: the realm's idp-mock. It is reached as
-    `localhost`, so that its cookies and the provider's on 127.0.0.1 don't overwrite each other."""
-    return f"http://localhost:818{_REALMS[realm]}"
+    `localhost`, so that its cookies and the provider's on 127.0.0.1 don't overwrite each other
+    (the other way round for a provider on `localhost`)."""
+    host = "127.0.0.1" if realm in _ON_LOCALHOST else "localhost"
+    return f"http://{host}:818{_REALMS[realm]}"
 
 
 def app(address: str) -> str:

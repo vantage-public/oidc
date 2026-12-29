@@ -18,7 +18,7 @@ Every `start.sh` reads `PROVIDER`:
 PROVIDER=idp VANTAGE_SERVER=/path/to/enterprise/vantage-server ./start.sh
 ```
 
-Both need a vantage-server built with Vantage Enterprise (`--all-features`). Each realm runs as its own vantage-server on its own port: the mocks on 8181 to 8184, the IdPs on 8191 to 8194. The IdP of realm `vantage-oidc` also serves 09's device desk, on 8199. They keep running after the app stops. Stop them with `../../provider/stop.sh`. Their logs are in `provider/run/`.
+Both need a vantage-server built with Vantage Enterprise (`--all-features`). Each realm runs as its own vantage-server on its own port: the mocks on 8181 to 8185, the IdPs on 8191 to 8195. The IdP of realm `vantage-oidc` also serves 09's device desk, on 8199. Realm `kiosk` (14) is on `localhost:8195`, for passkeys, and its IdP also serves the night desk, on 8196. They keep running after the app stops. Stop them with `../../provider/stop.sh`. Their logs are in `provider/run/`.
 
 With either one, the apps are at `http://127.0.0.1:<port>`, not `*.localhost`: the provider takes only loopback addresses for redirects, and `*.localhost` doesn't count. The clients have no secret at the provider. The app still sends one, and the provider ignores it.
 
@@ -39,3 +39,4 @@ Each example's README says what differs there. What can't work yet is in [CONCER
 - [11-step-up](examples/11-step-up/README.md): anyone in finance approves payouts, but one over 10,000 sends them back to the provider to sign in again, with a code from their phone where the provider can tell.
 - [12-scim](examples/12-scim/README.md): HR hires a cook, and they can see the kitchen rota. When HR fires them, the rota signs them out within a second.
 - [13-saml](examples/13-saml/README.md): an old wiki and handbook that speak only SAML sign the same people in, with the same grants, and each sees its own NameID for them.
+- [14-passkeys](examples/14-passkeys/README.md): the night shift clocks in on a shared kiosk with the passkey on their phone, no name or password. The manager gives newcomers a one-time link to make one.
