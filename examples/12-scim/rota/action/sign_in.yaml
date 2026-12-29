@@ -1,0 +1,15 @@
+# Runs once the provider has signed someone in. Only cooks get in: the provider gives the role
+# `cook` to the members of HR's Kitchen team (`scim.groups` in provider/idp/api/vantage_oidc.yaml).
+kind: script
+params: { id_token: { type: string }, provider: { type: string } }
+returns: { token: { type: string } }
+body: |
+  let who = session.check_id_token(args.id_token);
+  if !(who.roles ?? []).contains("cook") {
+    fail("the rota is for the kitchen team");
+  }
+  let id = session.find_identity(who);
+  if id == () {
+    id = session.sign_up(#{ name: who.name ?? who.email, iss: who.iss, sub: who.sub });
+  }
+  #{ token: session.create(id, #{ name: who.name ?? who.email }) }

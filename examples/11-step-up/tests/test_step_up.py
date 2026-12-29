@@ -89,6 +89,16 @@ def test_a_wrong_code_approves_nothing(priya):
     assert priya.payouts()[payout]["approved_by"] is None
 
 
+def test_a_grant_taken_away_before_the_step_up_approves_nothing(priya, take_finance):
+    """Her session still says `finance`; the step-up's new token doesn't, and that counts."""
+    payout = waiting(priya, big=True)
+    take_finance()
+    page = step_up(priya, payout)
+    assert page.status_code == 403 and "no grant for payouts any more" in page.text
+    # Her session now has the roles of the new token.
+    assert priya.get("/payouts").status_code == 403
+
+
 def test_someone_else_signing_in_approves_nothing(priya):
     payout = waiting(priya, big=True)
     page = ask_again(priya, payout)

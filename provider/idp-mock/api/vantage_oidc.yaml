@@ -33,3 +33,6 @@ idp:
       name: Priya Shah
       roles: [finance]
       preferred_username: priya
+    # 12: two cooks. The mock lets them sign in; Vantage's provider only once HR has hired them.
+    lucas: { email: lucas@example.com, name: Lucas Ferreira, preferred_username: lucas }
+    sara: { email: sara@example.com, name: Sara Nyberg, preferred_username: sara }

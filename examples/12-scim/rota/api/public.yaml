@@ -1,0 +1,8 @@
+kind: rest
+path: /
+routes:
+  GET /me: me             # who is signed in
+  GET /shifts: shifts     # their shifts this week
+actions: [sign_in, me, shifts]
+auth:
+  session: { sign_in: [sign_in], login: true }   # /login, /callback, /logout, /backchannel-logout

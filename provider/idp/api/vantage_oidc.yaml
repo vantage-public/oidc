@@ -21,3 +21,11 @@ idp:
   # examples/10-on-behalf-of/workload/issuer.py.
   workload_issuers:
     cluster: { issuer: "http://127.0.0.1:8198", audience: "http://127.0.0.1:8191" }
+    # 12: the HR system's platform, examples/12-scim/workload/issuer.py.
+    people: { issuer: "http://127.0.0.1:8114", audience: "http://127.0.0.1:8191" }
+  # 12: the HR system provisions people at http://127.0.0.1:8191/scim/v2, with a token it asks
+  # for as client `hr`. A member of the Kitchen team gets the role `cook` in the rota.
+  scim:
+    callers: [hr]
+    groups:
+      Kitchen: { client: rota, role: cook }

@@ -8,3 +8,4 @@ columns:
   name: { type: string, flags: [title] }
   active: { type: bool }
   email_verified: { type: bool }
+  external_id: { type: string }   # 12: set by SCIM; SCIM sees only the people who have one

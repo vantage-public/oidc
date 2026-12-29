@@ -37,3 +37,4 @@ Each example's README says what differs there. What can't work yet is in [CONCER
 - [09-device-code](examples/09-device-code/README.md): a label printer with no keyboard signs in with a code a picker approves on their phone, and a supervisor can forget it.
 - [10-on-behalf-of](examples/10-on-behalf-of/README.md): an expense app asks payroll to pay an employee back, acting for them, and a nightly job reads payroll as itself. Neither app has a secret.
 - [11-step-up](examples/11-step-up/README.md): anyone in finance approves payouts, but one over 10,000 sends them back to the provider to sign in again, with a code from their phone where the provider can tell.
+- [12-scim](examples/12-scim/README.md): HR hires a cook, and they can see the kitchen rota. When HR fires them, the rota signs them out within a second.

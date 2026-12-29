@@ -10,10 +10,12 @@
 -- <realm>_grant: a person's grant in a client (`person`), or another client's (`caller`): an app
 --   that calls this one, acting for the person when `delegate` is on. `groups` are
 --   space-separated.
+-- vantage_oidc_person.external_id (12): set by SCIM, the HR system's employee number. SCIM sees
+--   only the people who have one, and writes no `username`.
 
-CREATE TABLE vantage_oidc_person (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
+CREATE TABLE vantage_oidc_person (id TEXT PRIMARY KEY, username TEXT UNIQUE,
   email TEXT NOT NULL, name TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT 1,
-  email_verified BOOLEAN NOT NULL DEFAULT 1);
+  email_verified BOOLEAN NOT NULL DEFAULT 1, external_id TEXT UNIQUE);
 CREATE TABLE vantage_oidc_client (id TEXT PRIMARY KEY, redirect_uris TEXT NOT NULL,
   active BOOLEAN NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'web',
   backchannel_logout_uri TEXT, resource TEXT, proof_issuer TEXT, proof_subject TEXT);

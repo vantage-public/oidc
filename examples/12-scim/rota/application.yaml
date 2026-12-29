@@ -1,0 +1,12 @@
+oidc_provider:
+  issuer: "${profile.issuer}"   # ISSUER in ../start.sh
+  client_id: rota
+  client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in ../start.sh; ignored there,
+                                           # where the rota is a public client
+  backchannel_logout: true      # the provider ending a session there ends it here
+session:
+  table: session
+  identity: person
+  fields:
+    person_id: {}
+    name: {}

@@ -1,0 +1,8 @@
+datasource: main
+title: Shift
+columns:
+  id: { type: string, flags: [id] }
+  day: { type: string }
+  starts: { type: string }
+  station: { type: string, flags: [title] }
+  cook: { type: string }     # the cook's name, as HR has it
