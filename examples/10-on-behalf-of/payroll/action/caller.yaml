@@ -1,0 +1,20 @@
+# Runs for a token that passed every check: who is calling, and through which app? Payroll takes
+# two kinds of caller, and nobody straight from their own sign-in:
+#
+# - an employee, through an app that acts for them. The token's `sub` is the employee and
+#   `act.sub` the app (RFC 8693, section 4.1), here `app:expenses`;
+# - an app as itself (`client_credentials`): `sub` is `app:<client>`, and there is no `act`.
+kind: script
+params: { claims: { type: json } }
+body: |
+  let c = args.claims;
+  let act = c.act ?? #{};
+  let via = act.sub ?? "";
+  if via == "" {
+    if !c.sub.starts_with("app:") { fail("Payroll takes calls through an app, not your own sign-in."); }
+    #{ employee_id: (), app: c.sub, via: "" }
+  } else {
+    let id = session.find_identity(c);     // the employee, by `iss` and `sub`
+    if id == () { fail("Not on the payroll."); }
+    #{ employee_id: id, app: via, via: via }
+  }

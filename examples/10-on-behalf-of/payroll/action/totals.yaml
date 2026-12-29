@@ -1,0 +1,12 @@
+kind: script
+description: The night's totals for the reconciliation, as the reconciliation itself.
+body: |
+  if session.app != "app:reconcile" || session.via != "" {
+    fail("Only the reconciliation, as itself, reads the totals.");
+  }
+  let rows = table("reimbursement").list();
+  let total = 0;
+  for r in rows { total += r.amount; }
+  table("audit").insert(#{ id: `A-${random_string(10)}`, action: "totals", target: "",
+                           employee_id: (), act: session.app });
+  #{ reimbursements: rows.len(), total: total }

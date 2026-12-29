@@ -1,0 +1,14 @@
+kind: script
+description: Pay back an expense to the employee an app acts for, with the next salary.
+params:
+  amount: { type: int }       # in cents
+  note: { type: string }
+body: |
+  if session.via != "app:expenses" { fail("Only the expenses app files reimbursements."); }
+  if args.amount < 1 || args.amount > 500000 { fail("An expense is between 0.01 and 5000.00."); }
+  let id = `R-${random_string(8)}`;
+  table("reimbursement").insert(#{ id: id, employee_id: session.employee_id,
+                                   amount: args.amount, note: args.note });
+  table("audit").insert(#{ id: `A-${random_string(10)}`, action: "reimburse", target: id,
+                           employee_id: session.employee_id, act: session.via });
+  #{ id: id, amount: args.amount }

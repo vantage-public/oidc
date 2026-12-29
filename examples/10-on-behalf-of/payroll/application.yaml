@@ -1,0 +1,7 @@
+# No page and no `oidc_provider:`: apps bring their tokens (action/caller.yaml).
+session:
+  identity: employee
+  fields:
+    employee_id: {}   # whom an app acts for; none when an app calls as itself
+    app: {}           # the app that called: `app:expenses`, `app:reconcile`
+    via: {}           # `act.sub`: the app acting for the employee, if any

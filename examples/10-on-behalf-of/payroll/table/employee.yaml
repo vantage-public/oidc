@@ -1,0 +1,8 @@
+# The people on the payroll. `iss` and `sub` name their account at the provider.
+datasource: main
+title: Employee
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [title] }
+  iss: { type: string }
+  sub: { type: string }

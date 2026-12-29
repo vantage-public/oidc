@@ -12,3 +12,8 @@ idp:
   upstreams: [vantage_oidc]         # application.yaml `oidc_providers`
   policy: lib/realm.rhai
   theme: { name: Demo provider }
+  # 10: apps that prove who they are with a token from their platform, as a Kubernetes pod does
+  # with its service account token. Here the platform is
+  # examples/10-on-behalf-of/workload/issuer.py.
+  workload_issuers:
+    cluster: { issuer: "http://127.0.0.1:8198", audience: "http://127.0.0.1:8191" }

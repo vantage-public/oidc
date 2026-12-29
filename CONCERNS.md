@@ -171,3 +171,35 @@ Example: 09.
 `provider/idp/datasource/memory.yaml` keeps the protocol tables in memory, and the provider refuses SQL stores for them. So the printer's sign-in survives restarts of the printer, not of the provider: after `provider/stop.sh` every printer shows a code again. The offline session is meant to last 30 days.
 
 Suggestion: name a store in the docs that keeps offline sessions across restarts and that a demo can run without Docker, or let a single-process demo use SQLite.
+
+## C22. A client with only local redirects is public, and can't prove itself
+
+Example: 10 (worked round; seen in the code).
+
+`Client::is_public` (`vantage-lib/vantage-idp/src/directory.rs:113`) makes a client public when every redirect is on 127.0.0.1, localhost or [::1]. A public client skips the proof (`engine.rs:1896`) and may not use `client_credentials` or token exchange (`engine.rs:1997`). The `proof_issuer` and `proof_subject` of such a client are ignored, and nothing says so. So a web app being tried out on this machine can't be the confidential client it will be when deployed. `expenses` (`provider/idp/seeds/seed.sql`) also lists `https://expenses.example.com/callback`, and is then a client that has to prove itself.
+
+Suggestion: count a client with `proof_issuer` as confidential whatever its redirects, or give the clients table a `public` column. At the least, warn about a public client with a `proof_*`.
+
+## C23. A Vantage app can't ask for these tokens
+
+Example: 10.
+
+The provider side is all there. The client side isn't: vantage-backend has no token exchange and no `client_credentials` with a workload assertion. An `api-client` datasource's `auth` is a bearer token, either fixed or from `oauth2_login` (an authorization-code login, `vantage-backend/src/connect/oauth2.rs`). `assertion_file` exists only for `oidc_provider`'s own code exchange (`vantage-lib/vantage-spec/src/oidc.rs:38`). So 05 relays the person's token as it is. Here, the expense app and the reconciliation are Python (`expenses/app.py`, `reconcile.py`), and only payroll is Vantage.
+
+Suggestion: `api-client` auth types for both: `token_exchange` (subject `${session.access_token}`, a `resource`, the app's `assertion_file`) and `client_credentials` (`resource`, `assertion_file`), with the token cached until it expires.
+
+## C24. A `resource` without a path gets a slash in `aud`
+
+Example: 10.
+
+With payroll's `resource` `http://127.0.0.1:8111`, and the apps asking for exactly that, the token's `aud` was `http://127.0.0.1:8111/`. Payroll's `trust: audience: http://127.0.0.1:8111` refused it ("the token's `aud` has no audience that `trust:` has"). So payroll moved to `/payroll` (`payroll/api/payroll.yaml`). The provider parses the resource as a URL (`parse_resource`), and the URL parser writes an empty path as `/`.
+
+Suggestion: write `aud` as the client row has it, or have `trust:` compare URL audiences after the same normalisation.
+
+## C25. Apps calling apps need the full provider
+
+Example: 10 (`start.sh` refuses the other providers; every test skipped there).
+
+An `idp-mock`'s clients are made up and public, so it answers `client_credentials` and token exchange with `unauthorized_client` ("client_credentials is only for clients that prove themselves", checked with curl). It also takes no `workload_issuers`. Keycloak has token exchange, but it writes no `act`, and it needs a preview feature to take a Kubernetes token as a client's proof. With client secrets instead, the example would lose both of its points: no secrets, and `act` in payroll's log.
+
+Suggestion: let a mock take `workload_issuers` and a short `callers:` list (client, target, `delegate`), so the shape can be tried without the directory tables.

@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Callable
@@ -133,10 +134,22 @@ class DeviceSignIn:
         return {}
 
     def _save(self, kept: dict) -> None:
-        if self.state:
-            self.state.parent.mkdir(parents=True, exist_ok=True)
-            self.state.write_text(json.dumps(kept))
-            self.state.chmod(0o600)
+        """Write the state file atomically, readable by this account only from the start: a
+        new 0600 file beside it (mkstemp opens with O_EXCL, so it never follows a planted
+        symlink), synced, then renamed over the old one."""
+        if not self.state:
+            return
+        self.state.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(dir=self.state.parent, prefix=".printer-")
+        try:
+            with os.fdopen(fd, "w") as file:
+                file.write(json.dumps(kept))
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(temporary, self.state)
+        except BaseException:
+            os.unlink(temporary)
+            raise
 
 
 class Printer(DeviceSignIn):
