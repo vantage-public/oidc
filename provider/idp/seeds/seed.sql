@@ -13,7 +13,9 @@ INSERT INTO vantage_oidc_person (id, username, email, name, email_verified) VALU
   ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a02', 'omar', 'omar@example.com', 'Omar Haddad', 1),
   ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a03', 'noor', 'noor@example.com', 'Noor Visser', 0),
   -- 09: a temp on the floor, whom the tests let mistype codes until the provider locks them out.
-  ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a04', 'ines', 'ines@example.com', 'Ines Moreau', 1);
+  ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a04', 'ines', 'ines@example.com', 'Ines Moreau', 1),
+  -- 11: finance, who approves the payouts.
+  ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a05', 'priya', 'priya@example.com', 'Priya Shah', 1);
 
 INSERT INTO vantage_oidc_client (id, redirect_uris, backchannel_logout_uri, resource) VALUES
   ('sign-in',       'http://localhost:8101/callback http://127.0.0.1:8101/callback', NULL, NULL),
@@ -42,6 +44,10 @@ INSERT INTO vantage_oidc_client (id, redirect_uris, kind, resource, proof_issuer
   ('reconcile', '', 'web', NULL, 'cluster', 'system:serviceaccount:finance:reconcile'),
   ('payroll',   '', 'web', 'http://127.0.0.1:8111/payroll', NULL, NULL);
 
+-- 11: the payouts app, a public client here like 01 to 05.
+INSERT INTO vantage_oidc_client (id, redirect_uris) VALUES
+  ('payouts', 'http://127.0.0.1:8112/callback');
+
 INSERT INTO vantage_oidc_grant (id, client, person, caller, role, groups, delegate) VALUES
   -- 02: Keycloak's groups, as the groups of a grant in `groups`.
   ('g-groups-maya',   'groups',   '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01', NULL, 'member', '/stage-crew', 0),
@@ -56,7 +62,9 @@ INSERT INTO vantage_oidc_grant (id, client, person, caller, role, groups, delega
   -- 10: expenses may call payroll for the person signed in to it (`delegate`); the nightly
   -- reconciliation may call it as itself only.
   ('c-payroll-expenses',  'payroll', NULL, 'expenses',  'claims',     NULL, 1),
-  ('c-payroll-reconcile', 'payroll', NULL, 'reconcile', 'reconciler', NULL, 0);
+  ('c-payroll-reconcile', 'payroll', NULL, 'reconcile', 'reconciler', NULL, 0),
+  -- 11: only Priya may see and approve payouts.
+  ('g-payouts-priya', 'payouts', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a05', NULL, 'finance', NULL, 0);
 
 -- realm emea
 INSERT INTO emea_person (id, username, email, name) VALUES

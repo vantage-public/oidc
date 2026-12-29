@@ -18,6 +18,12 @@ fn on_first_sign_in(upstream, claims) {
   }
 }
 
+// 11: how strong a sign-in was, weakest first. An app asks for one with `acr_values`; a sign-in
+// at the upstream gets one only through the upstream's `acr_map` (api/vantage_oidc.yaml).
+fn acr_levels() {
+  ["pwd", "mfa"]
+}
+
 // Keycloak's `preferred_username`, which 04 shows: in these realms, the start of the email.
 fn claims(person, client, grant) {
   #{ preferred_username: person.email.split("@")[0] }
