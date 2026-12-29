@@ -115,6 +115,16 @@ As in [01](../01-sign-in/README.md#before-you-deploy), with these differences:
 - Remove the pretend phone: `web/phone.html`, and its frame and the demo hints in `web/index.html`.
 - Decide how people get their phone set up. Turn Keycloak's required action "Configure OTP" back on, and they can do it themselves, after signing in with the password alone. So whoever has the password first can set up the phone. Have people do it when they get their account, or check who they are first. The code counts from their next sign-in.
 
+## Provider
+
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8108. See the [top README](../../README.md#provider). With both, everyone can sign in, and nobody can open the safe:
+
+- Vantage's provider has no one-time codes, so no sign-in carries `otp` in `amr`. An `idp-mock` sends `["mock"]`. With `idp`, `amr` comes from the provider it signs people in through, here `["mock"]` too.
+- Its second factor is a passkey, which gives `["hwk", "mfa"]`. That needs a browser that can make a passkey, and an issuer with a host name rather than `127.0.0.1`, so it isn't set up here. With a passkey, the app's check would be `contains("mfa")` instead of `contains("otp")`.
+- `acr` doesn't help yet: an `idp-mock` has no levels, and with `idp` it comes only from a policy, which can't tell whether a code was used.
+
+So the safe stays shut, the tests that use a code run with Keycloak only, and one test checks that the safe stays shut with the others (CONCERNS.md C8).
+
 ## Tests
 
-With the app running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. The provider takes each code once, so after about three runs within 30 seconds they ask you to wait.
+With the app running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. The provider takes each code once, so after about three runs within 30 seconds they ask you to wait. With another provider, run them with the same `PROVIDER`.

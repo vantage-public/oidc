@@ -68,9 +68,12 @@ auth:
     token: access           # an access token, never the ID token of someone's sign-in
     trust:
       - issuer: "${profile.issuer}"        # ISSUER in start.sh
-        audience: meters    # issued for this API, not for another one
+        audience: "${profile.meters_audience}"   # METERS_AUDIENCE in start.sh: issued for this API,
+                                                 # not for another one
         resolve: caller
 ```
+
+With Keycloak, `METERS_AUDIENCE` is `meters`.
 
 It answers 401 to a request with no token, a changed token, an ID token or a token issued for another API.
 
@@ -118,6 +121,13 @@ The standards: [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750) (bearer tokens
 - Set the audience at your provider.
 - Set `auth_rate_limit` in the API for the number of people behind the portal: they all come from its one address, and refusals of some can make the others wait.
 
+## Provider
+
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8105. See the [top README](../../README.md#provider). What differs:
+
+- Vantage's provider writes the client a token is for into `aud`, here the portal's `energy-portal`. It has no audience mapper. So `METERS_AUDIENCE` is `energy-portal`: the API still refuses a token made for another app, but it takes any access token made for the portal. For a token made for the API itself, the portal would have to ask for it with `resource` (RFC 8707), which needs a client with the API's address and a grant that lets the portal ask.
+- The customers' accounts are at the provider, so `seed.sh` links them to the one `PROVIDER` names. `start.sh` seeds again when you change it.
+
 ## Tests
 
-With both apps running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`.
+With both apps running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. With another provider, run them with the same `PROVIDER`.

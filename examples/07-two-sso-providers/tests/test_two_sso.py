@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from browser import APP, PROVIDER, Browser
+from browser import APP, Browser, pages
 
 DATABASE = Path(__file__).parent.parent / "data" / "app.db"
 
@@ -45,7 +45,7 @@ def take(browser: Browser, item: str) -> httpx.Response:
 def test_each_branch_has_its_own_sign_in(browser):
     for branch in ("emea", "america"):
         form = browser.follow(browser.get(f"/login/{branch}"))
-        assert str(form.url).startswith(f"{PROVIDER}/realms/{branch}/")
+        assert pages.at_sign_in(form, branch), form.url
     unnamed = browser.get("/login")
     assert unnamed.status_code == 400 and "emea" in unnamed.text and "america" in unnamed.text
 
@@ -66,7 +66,9 @@ def test_people_see_and_take_only_what_is_at_their_branch(browser):
 
 def test_an_account_works_at_its_own_branch_only(browser):
     refused = browser.sign_in("maya", "america")
-    assert str(refused.url).startswith(f"{PROVIDER}/realms/america/"), "still at the provider's form"
+    # Keycloak shows its form again; the Vantage provider doesn't list Maya, and answers a pick
+    # of her with an error page.
+    assert pages.at_provider(refused.url, "america"), "still at the provider"
     assert browser.api("/me").status_code == 401
     browser.sign_in("maya", "emea")
     assert browser.api("/me").json()["branch"] == "emea"

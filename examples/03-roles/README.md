@@ -89,6 +89,14 @@ Microsoft Entra ID sends its app roles in a `roles` claim of the same shape.
 
 A role given or taken away counts from the next sign-in, like a group in 02. A role the app doesn't know changes nothing.
 
+## Provider
+
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8103. See the [top README](../../README.md#provider). What differs:
+
+- Vantage's provider gives a person one role for each app, never two and never none. Noor, who has no role here at Keycloak, gets `member`, which the app doesn't know, so she sees what she sees with Keycloak.
+- With `idp`, the role is in the person's grant row for the client `roastery` in `provider/idp/data/directory.db`. An `idp-mock` takes the first of the person's `roles` in its API file.
+- Because there is only one role, the test that gives Maya a second role is skipped with both (CONCERNS.md C6).
+
 ## Tests
 
-With the app running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. They put the stock and Maya's roles back.
+With the app running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. They put the stock and Maya's roles back. With another provider, run them with the same `PROVIDER`.

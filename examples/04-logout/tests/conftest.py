@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from browser import APP, PROVIDER, REALM, Browser
+from browser import APP, REALM, Browser, pages
 
 
 @pytest.fixture(scope="session")
@@ -19,10 +19,15 @@ def browser(running_app) -> Browser:
     return Browser()
 
 
-def end_at_provider(sid: str) -> None:
-    """An administrator ends one session, as with "Sign out" beside it in the Keycloak console."""
+def end_at_provider(sid: str, id_token: str) -> None:
+    """The provider ends one session. At Keycloak an administrator does, as with "Sign out"
+    beside it in the console. The Vantage provider has no such page or API outside its own
+    process (CONCERNS.md C10): a logout with the session's ID token as the hint ends it there."""
+    if pages.PROVIDER != "keycloak":
+        pages.end_session("vantage-oidc", id_token)
+        return
     token = httpx.post(
-        f"{PROVIDER}/realms/master/protocol/openid-connect/token",
+        f"{pages.KEYCLOAK}/realms/master/protocol/openid-connect/token",
         data={"grant_type": "password", "client_id": "admin-cli",
               "username": "admin", "password": "demo-admin"},
     ).raise_for_status().json()["access_token"]

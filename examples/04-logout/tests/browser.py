@@ -1,12 +1,14 @@
-"""A browser as far as signing in needs one: cookies, redirects one at a time, Keycloak's form."""
+"""A browser as far as signing in needs one: cookies, redirects one at a time, the provider's
+pages (Keycloak's form, or the Vantage provider's: see provider/pages.py)."""
 
 from __future__ import annotations
 
 import json
 import re
+import sys
 import time
 from html import unescape
-from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import urljoin
 from uuid import uuid4
 
@@ -14,11 +16,12 @@ import httpx
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "provider"))
+import pages  # noqa: E402
+
 APP = "http://127.0.0.1:8104"
-PROVIDER = "http://localhost:8180"
-REALM = f"{PROVIDER}/realms/vantage-oidc"
+REALM = pages.issuer("vantage-oidc")
 SESSION_COOKIE = "vantage_session"
-PASSWORD = "demo"
 
 
 class Browser:
@@ -57,10 +60,8 @@ class Browser:
         raise AssertionError(f"too many redirects, the last to {target}")
 
     def fill_in(self, form_page: httpx.Response, username: str) -> httpx.Response:
-        """Send Keycloak's sign-in form as `username`."""
-        assert str(form_page.url).startswith(REALM), f"not the provider's form: {form_page.url}"
-        action = form_action(form_page.text)
-        return self.post(action, data={"username": username, "password": PASSWORD})
+        """Sign in on the provider's page as `username`, up to its redirect back to the app."""
+        return pages.fill_in(self, form_page, username, "vantage-oidc")
 
     def restart_login(self, form_page: httpx.Response) -> httpx.Response:
         """Press "Restart login" beside the name Keycloak remembers, to sign in as someone else."""
@@ -125,18 +126,3 @@ class Socket:
 def asks_for(form_page: httpx.Response) -> set[str]:
     """Which of the two Keycloak's form asks for."""
     return {"username", "password"} & set(re.findall(r'<input[^>]*name="(\w+)"', form_page.text))
-
-
-def form_action(page: str) -> str:
-    """Where Keycloak's sign-in form posts to."""
-    found: list[str] = []
-
-    class Forms(HTMLParser):
-        def handle_starttag(self, tag, attrs):
-            attrs = dict(attrs)
-            if tag == "form" and attrs.get("id") == "kc-form-login":
-                found.append(attrs["action"])
-
-    Forms().feed(page)
-    assert found, f"no sign-in form in: {page[:300]}"
-    return found[0]

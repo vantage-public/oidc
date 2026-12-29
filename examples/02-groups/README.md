@@ -97,9 +97,17 @@ The host is `groups.localhost` because browsers share cookies between the ports 
 - Ending open sessions when someone leaves a group.
 - Refreshing the stored name. It is copied at the first sign-in only.
 
+## Provider
+
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8102. See the [top README](../../README.md#provider). What differs:
+
+- The app is on `127.0.0.1`, not `groups.localhost`, so it shares cookies with the other examples again (CONCERNS.md C2).
+- With `idp`, a person's groups for this app are in their grant row for the client `vantage-groups` in `provider/idp/data/directory.db`. Change the row to move someone to another crew.
+- An `idp-mock` gives each person the groups in its API file, and nothing changes them, so the tests that move people between groups are skipped there.
+
 ## Tests
 
-With the app running, set up as in [01](../01-sign-in/README.md#tests):
+With the app running, set up as in [01](../01-sign-in/README.md#tests) (with another provider, run them with the same `PROVIDER`):
 
 ```sh
 pytest tests

@@ -1,19 +1,24 @@
-"""A browser as far as signing in needs one: cookies, redirects one at a time, Keycloak's forms.
-And Maya's phone."""
+"""A browser as far as signing in needs one: cookies, redirects one at a time, Keycloak's forms
+(or the Vantage provider's pages: see provider/pages.py). And Maya's phone."""
 
 from __future__ import annotations
 
 import hashlib
 import hmac
+import sys
 import time
 from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import urljoin
 
 import httpx
 
-APP = "http://safe.localhost:8108"
-PROVIDER = "http://localhost:8180"
-PASSWORD = "demo"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "provider"))
+import pages  # noqa: E402
+
+APP = pages.app("http://safe.localhost:8108")
+PROVIDER = pages.KEYCLOAK
+PASSWORD = pages.PASSWORD
 PHONE_KEY = b"demo-only-phone-key"      # as in web/phone.html
 
 
@@ -62,6 +67,9 @@ class Browser:
         return self.send_password(self.follow(self.get("/api/login")), username)
 
     def send_password(self, form: httpx.Response, username: str) -> httpx.Response:
+        if pages.PROVIDER != "keycloak":
+            # No password there: a pick on the provider's page (see the README).
+            return self.follow(pages.fill_in(self, form, username, "safe"))
         assert str(form.url).startswith(f"{PROVIDER}/realms/"), f"not the provider's form: {form.url}"
         return self.follow(self.post(form_action(form.text), data={"username": username, "password": PASSWORD}))
 

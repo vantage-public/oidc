@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from agent import MCP, Agent, hello, sign_in, where_to_sign_in
+from agent import MCP, Agent, hello, pages, sign_in, where_to_sign_in
 
 DATABASE = Path(__file__).parent.parent / "data" / "app.db"
 
@@ -37,19 +37,27 @@ def due_on(loan: str) -> str:
 def test_a_new_agent_learns_where_to_sign_in():
     assert where_to_sign_in() == {
         "resource": MCP,
-        "authorization_servers": ["http://localhost:8180/realms/vantage-oidc"],
+        "authorization_servers": [pages.issuer("vantage-oidc")],
     }
 
 
 def test_a_token_for_another_app_is_refused():
     token, _ = sign_in("maya", "sign-in", "http://127.0.0.1:8101/callback",
                        "demo-only-sign-in-client-secret-never-reuse")     # 01's
-    assert hello(token).status_code == 401
+    if pages.PROVIDER == "idp":
+        # The full provider doesn't make it: 01 has no grant to call the library.
+        assert token is None
+    else:
+        assert hello(token).status_code == 401
 
 
 def test_an_agent_sees_and_renews_its_members_loans():
     token, consent = sign_in("maya")
-    assert "See and renew your library loans" in consent
+    if pages.PROVIDER == "keycloak":
+        assert "See and renew your library loans" in consent
+    elif pages.PROVIDER == "idp":
+        # No consent page, only "Continue as", which names the agent's client.
+        assert "Continue as Maya Lind" in consent and "library-agent" in consent
     maya = Agent(token)
     assert {tool["name"] for tool in maya.request("tools/list")["tools"]} == {"list_loans", "renew"}
     listed = maya.call("list_loans")["rows"]

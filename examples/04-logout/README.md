@@ -117,9 +117,17 @@ The standards: [OpenID Connect RP-Initiated Logout 1.0](https://openid.net/specs
 - At your provider, register `https://<your host>/v1/callback` as the redirect address, `https://<your host>/` as the address after sign-out and `https://<your host>/v1/backchannel-logout` for back-channel logout.
 - The provider must be able to reach the app. A hosted provider can't call a laptop. Here Keycloak's container reaches it through `host.docker.internal`, tested on a Mac. Docker on Linux is untested and probably can't, as the app listens on loopback only.
 
+## Provider
+
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8104. See the [top README](../../README.md#provider). What differs:
+
+- With `idp`, the client `front-desk` has the back-channel address `http://127.0.0.1:8104/v1/backchannel-logout`. The provider runs on the same machine, so it reaches the app without `host.docker.internal`. Its sign-out ends the session there and calls the app.
+- An `idp-mock` has no back-channel logout, so signing out at the provider doesn't reach the console, and that test is skipped there (CONCERNS.md C11). Signing out at the app works as with Keycloak.
+- Keycloak's admin can end a session from outside. Vantage's provider can't yet, so the tests end it with a sign-out that names the session's ID token (CONCERNS.md C10).
+
 ## Tests
 
-With the app running, set up as in [01](../01-sign-in/README.md#tests):
+With the app running, set up as in [01](../01-sign-in/README.md#tests) (with another provider, run them with the same `PROVIDER`):
 
 ```sh
 pip install pytest httpx websockets

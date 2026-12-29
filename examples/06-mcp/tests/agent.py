@@ -5,13 +5,18 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from base64 import urlsafe_b64encode
 from hashlib import sha256
 from html.parser import HTMLParser
+from pathlib import Path
 from secrets import token_urlsafe
 from urllib.parse import urljoin
 
 import httpx
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "provider"))
+import pages  # noqa: E402
 
 MCP = "http://127.0.0.1:8106/mcp"
 CLIENT_ID = "library-agent"
@@ -59,30 +64,63 @@ def where_to_sign_in() -> dict:
 
 
 def sign_in(username: str, client_id: str = CLIENT_ID, callback: str = CALLBACK,
-            secret: str | None = None) -> tuple[str, str]:
+            secret: str | None = None) -> tuple[str | None, str]:
     """Sign a person in at the provider, and return the access token and the page that asked
-    them whether the agent may, if there was one."""
+    them whether the agent may, if there was one. The token is None when the provider refused
+    to sign anyone in for this client."""
     found = where_to_sign_in()
     [issuer] = found["authorization_servers"]
     provider = httpx.get(f"{issuer}/.well-known/openid-configuration", timeout=4).json()
     verifier = token_urlsafe(32)
     challenge = urlsafe_b64encode(sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    ask = {"response_type": "code", "client_id": client_id, "redirect_uri": callback,
+           "scope": "openid", "code_challenge": challenge, "code_challenge_method": "S256",
+           "state": token_urlsafe(16), "nonce": token_urlsafe(16)}
+    # RFC 8707: the token is for the library. An idp-mock refuses any `resource` (CONCERNS.md
+    # C7), so the agent leaves it out there, and the library takes tokens for the agent.
+    resource = {} if pages.PROVIDER == "idp-mock" else {"resource": found["resource"]}
     browser = httpx.Client(timeout=4)
-    form = follow(browser, "GET", provider["authorization_endpoint"], params={
-        "response_type": "code", "client_id": client_id, "redirect_uri": callback,
-        "scope": "openid", "prompt": "consent",     # else Keycloak asks only the first time
-        "code_challenge": challenge, "code_challenge_method": "S256", "resource": found["resource"]})
-    answer = send(browser, form, {"username": username, "password": PASSWORD})
-    consent = ""
-    if not answer.is_redirect:
-        consent = answer.text
-        answer = send(browser, answer, {"accept": "Yes"})
-    code = httpx.URL(answer.headers["location"]).params["code"]
+    if pages.PROVIDER == "keycloak":
+        form = follow(browser, "GET", provider["authorization_endpoint"], params={
+            **ask, **resource, "prompt": "consent"})    # else Keycloak asks only the first time
+        answer = send(browser, form, {"username": username, "password": PASSWORD})
+        consent = ""
+        if not answer.is_redirect:
+            consent = answer.text
+            answer = send(browser, answer, {"accept": "Yes"})
+    else:
+        http = Pages(browser)
+        answer = pages.through(http, http.get(provider["authorization_endpoint"],
+                                              params={**ask, **resource}))
+        if not answer.is_redirect:
+            answer = pages.fill_in(http, answer, username, "vantage-oidc")
+        # The full provider asks "Continue as" before a public client's code; pages.through
+        # pressed it. That page is the only one that names the agent.
+        consent = next((page.text for page in http.seen if pages.continue_page(page)), "")
+    back = httpx.URL(answer.headers["location"]).params
+    if "code" not in back:
+        assert back.get("error"), f"neither a code nor an error: {back}"
+        return None, consent
     token = httpx.post(provider["token_endpoint"], timeout=4, data={
-        "grant_type": "authorization_code", "code": code, "redirect_uri": callback,
-        "client_id": client_id, "code_verifier": verifier, "resource": found["resource"],
-        **({"client_secret": secret} if secret else {})})
+        "grant_type": "authorization_code", "code": back["code"], "redirect_uri": callback,
+        "client_id": client_id, "code_verifier": verifier, **resource,
+        **({"client_secret": secret} if secret and pages.PROVIDER == "keycloak" else {})})
     return token.raise_for_status().json()["access_token"], consent
+
+
+class Pages:
+    """The agent's browser as provider/pages.py drives it, keeping every page it saw."""
+
+    def __init__(self, client: httpx.Client) -> None:
+        self.client, self.seen = client, []
+
+    def get(self, url: str, **kw) -> httpx.Response:
+        self.seen.append(self.client.get(url, **kw))
+        return self.seen[-1]
+
+    def post(self, url: str, **kw) -> httpx.Response:
+        self.seen.append(self.client.post(url, **kw))
+        return self.seen[-1]
 
 
 def follow(browser: httpx.Client, method: str, url: str, **kw) -> httpx.Response:

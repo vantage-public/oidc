@@ -104,6 +104,13 @@ As in [01](../01-sign-in/README.md#before-you-deploy), once for each provider, w
 
   `./start.sh` needs the variable too, once the key is in the file.
 
+## Provider
+
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8107. See the [top README](../../README.md#provider). What differs:
+
+- The two branches really are two providers, each on its own port: EMEA on 8182 and America on 8183 with `idp-mock`, 8192 and 8193 with `idp`. A Vantage provider's issuer has no path, so the realms can't share one (CONCERNS.md C1).
+- With `idp`, each branch's provider signs people in through its own `idp-mock`, and keeps its own people. An account at one still says nothing about the other.
+
 ## Tests
 
-With the app running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. They put the equipment back and remove the people they added.
+With the app running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. They put the equipment back and remove the people they added. With another provider, run them with the same `PROVIDER`.

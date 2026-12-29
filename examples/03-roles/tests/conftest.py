@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from browser import APP, PROVIDER, REALM, Browser
+from browser import APP, REALM, Browser, pages
 
 
 @pytest.fixture(scope="session")
@@ -20,9 +20,9 @@ def browser(running_app) -> Browser:
 
 
 def administrator() -> httpx.Client:
-    """The provider's administrator. The token lasts about a minute."""
+    """Keycloak's administrator. The token lasts about a minute."""
     token = httpx.post(
-        f"{PROVIDER}/realms/master/protocol/openid-connect/token",
+        f"{pages.KEYCLOAK}/realms/master/protocol/openid-connect/token",
         data={"grant_type": "password", "client_id": "admin-cli",
               "username": "admin", "password": "demo-admin"},
     ).raise_for_status().json()["access_token"]
@@ -32,6 +32,9 @@ def administrator() -> httpx.Client:
 @pytest.fixture
 def give_role():
     """give_role(username, role): undone after the test."""
+    if pages.PROVIDER != "keycloak":
+        pytest.skip(f"{pages.PROVIDER}: a person has one role in a client, so a second can't be "
+                    "added to the first (CONCERNS.md C6)")
     admin = administrator()
     base = REALM.replace("/realms/", "/admin/realms/")
     given = []

@@ -2,7 +2,7 @@
 
 import re
 
-from browser import APP, REALM, SESSION_COOKIE, Browser
+from browser import APP, SESSION_COOKIE, Browser, pages
 
 
 def assert_signed_out(browser: Browser) -> None:
@@ -13,7 +13,7 @@ def assert_signed_out(browser: Browser) -> None:
 def test_signed_out_goes_to_the_provider(browser):
     assert browser.api("/tools").status_code == 401, "a script is told, not redirected"
     form = browser.follow(browser.get("/tools"))
-    assert str(form.url).startswith(f"{REALM}/protocol/openid-connect/auth")
+    assert pages.at_sign_in(form, "vantage-oidc"), form.url
     assert_signed_out(browser)
 
 
@@ -27,6 +27,7 @@ def test_the_invited_person_sees_the_table(browser):
     assert {"id": "t-3", "name": "Label printer", "shelf": "C2", "borrowed_by": "Theo Marsh"} in tools
 
 
+@pages.runs_on("keycloak", "idp", why="an idp-mock's people are fixed in its API file (CONCERNS.md C5)")
 def test_a_changed_email_is_still_the_same_person(browser, change_email):
     browser.sign_in("maya")
     change_email("maya", "maya.lind@example.org")   # an address with no invite
@@ -41,6 +42,8 @@ def test_without_an_invite_there_is_no_access(browser):
     assert_signed_out(browser)
 
 
+@pages.runs_on("keycloak", "idp",
+               why="every email of an idp-mock counts as verified (CONCERNS.md C4)")
 def test_an_unverified_email_is_refused_even_when_invited(browser):
     assert browser.sign_in("noor").status_code == 403
     assert_signed_out(browser)
