@@ -1,0 +1,5 @@
+# No page and no `oidc_provider:`: the engineer's agent signs them in, and brings the token.
+session:
+  identity: engineer
+  fields:
+    engineer_id: {}

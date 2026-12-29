@@ -1,0 +1,14 @@
+kind: script
+description: >
+  Acknowledge an open incident, by its `id` from `list_incidents`, as the engineer who signed
+  in: they are looking into it.
+params: { incident_id: { type: string } }
+body: |
+  let incident = table("incident").get(args.incident_id);
+  if incident == () { fail("There is no such incident."); }
+  if incident.acknowledged_by != () && incident.acknowledged_by != "" {
+    fail(`${incident.acknowledged_by} is on it already.`);
+  }
+  // The rota's handle. Only the `session` built-ins reach the identity table, `engineer`.
+  table("incident").patch(incident.id, #{ acknowledged_by: session.engineer_id });
+  #{ id: incident.id, title: incident.title, acknowledged_by: session.engineer_id }

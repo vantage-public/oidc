@@ -40,3 +40,4 @@ Each example's README says what differs there. What can't work yet is in [CONCER
 - [12-scim](examples/12-scim/README.md): HR hires a cook, and they can see the kitchen rota. When HR fires them, the rota signs them out within a second.
 - [13-saml](examples/13-saml/README.md): an old wiki and handbook that speak only SAML sign the same people in, with the same grants, and each sees its own NameID for them.
 - [14-passkeys](examples/14-passkeys/README.md): the night shift clocks in on a shared kiosk with the passkey on their phone, no name or password. The manager gives newcomers a one-time link to make one.
+- [15-any-mcp-agent](examples/15-any-mcp-agent/README.md): an AI agent nobody registered signs in to the on-call desk's MCP server with nothing but the URL of its own metadata document, and pushes its request (PAR).

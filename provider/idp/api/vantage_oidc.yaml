@@ -32,3 +32,9 @@ idp:
   # 13: a SAML identity provider at http://127.0.0.1:8191/saml, for the clients with
   # `saml_entity_id`. The NameID is persistent: pairwise, one per person and service provider.
   saml: {}
+  # 15: MCP agents nobody registered, known by their client metadata document. Only these exact
+  # https URLs, and only for a `resource` naming an app (here the on-call desk, client
+  # `incidents`). The agent of 15 serves its document on http://127.0.0.1:8119, which the full
+  # provider can't take: CONCERNS.md C36.
+  mcp_clients:
+    allow: [https://localhost:8119/client.json]

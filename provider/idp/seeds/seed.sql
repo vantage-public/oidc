@@ -60,6 +60,11 @@ INSERT INTO vantage_oidc_client (id, redirect_uris, saml_entity_id, saml_acs_url
   ('wiki',     '', 'http://127.0.0.1:8115/saml/metadata', 'http://127.0.0.1:8115/saml/acs'),
   ('handbook', '', 'http://127.0.0.1:8116/saml/metadata', 'http://127.0.0.1:8116/saml/acs');
 
+-- 15: the on-call desk, an MCP server. Its agents aren't here: an allowed metadata document
+-- (`mcp_clients.allow` in api/vantage_oidc.yaml) may ask for tokens for it, with `resource`.
+INSERT INTO vantage_oidc_client (id, redirect_uris, resource) VALUES
+  ('incidents', '', 'http://127.0.0.1:8118/mcp');
+
 INSERT INTO vantage_oidc_grant (id, client, person, caller, role, groups, delegate) VALUES
   -- 02: Keycloak's groups, as the groups of a grant in `groups`.
   ('g-groups-maya',   'groups',   '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01', NULL, 'member', '/stage-crew', 0),
