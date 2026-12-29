@@ -235,3 +235,19 @@ Example: 12 (`start.sh` refuses the other providers; every test skipped there).
 An `idp-mock` takes no `scim:` ("is a `kind: idp` setting", `vantage-lib/vantage-spec/src/kinds/api/idp.rs:85`), and its people are fixed (C5), so there is nothing to provision. Keycloak serves no SCIM endpoint in the setup here. Its SCIM support is an extension, or at most a preview feature (not checked: no network), and this example doesn't add either.
 
 Suggestion: let a mock take `scim:` with its identities as the starting directory, kept in memory, so an HR integration can be tried without the directory tables.
+
+## C30. No SAML in the mock
+
+Example: 13 (`start.sh` refuses `idp-mock`; every test skipped there).
+
+`saml:` is a `kind: idp` setting (`vantage-lib/vantage-spec/src/kinds/api/idp.rs:85`), and a SAML service provider is a client row with `saml_entity_id` and `saml_acs_url`. A mock has neither. So an old SAML app can't be tried against Vantage without the directory tables. The full provider and Keycloak both pass all of 13's tests.
+
+Suggestion: let a mock take a `saml_sps:` list (entity id → ACS URL) and answer with its identities, as it does for OIDC clients.
+
+## C31. With `store: memory`, persistent NameIDs change at every restart
+
+Example: 13 (seen by hand; the tests don't restart the provider).
+
+The NameID salt is "made on the first start and kept sealed in the `key` table … never rotated" (`vantage-lib/vantage-idp/src/saml/keys.rs:290`, row `saml-nameid-salt`). With this demo's `store: memory` (`provider/idp/datasource/memory.yaml`), the `key` table goes when the provider stops. A new salt is made at the next start, and every service provider sees new NameIDs: Maya's at the wiki was `eeqiO61r…` before a restart and `UQuPVjTw…` after. A service that keys accounts by NameID would make her a second account. The provider takes no SQL store for these tables ("it needs atomic claims"), so this demo has no way to keep the salt. The signing certificate is new at each start too, so a service provider has to fetch the metadata again (`sp/app.py` reads it at its own start).
+
+Suggestion: refuse `saml:` with `store: memory`, or warn at start that persistent NameIDs won't survive a restart. Or let the salt (and the signing keys) come from `keys_secret`, as the sealing key does.

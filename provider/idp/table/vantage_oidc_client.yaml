@@ -10,3 +10,5 @@ columns:
   resource: { type: string }
   proof_issuer: { type: string }
   proof_subject: { type: string }
+  saml_entity_id: { type: string }   # 13: a SAML service provider's entity id
+  saml_acs_url: { type: string }     # 13: where its assertions are posted
