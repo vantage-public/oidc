@@ -131,3 +131,43 @@ Examples: all with `idp`.
 A public client gets a "Continue as" page whenever the person didn't choose on the IdP's own picker. With a single upstream they never do, so every sign-in needs one more press. Keycloak goes straight back when the session is already there. The tests press it (`pages.through`).
 
 Suggestion: skip the page when a client is first-party, or make it a client setting.
+
+## C17. `idp::` functions reach only the provider in their own process
+
+Example: 09 (the device desk; two tests skipped on keycloak and idp-mock).
+
+The brief asks for a supervisor action that calls `idp::forget_device`. The functions look up the provider in a registry inside the process (`vantage-lib/vantage-idp/src/script.rs`, keyed by backend), and a `kind: idp` API can't have `actions:` or `routes:` (`vantage-lib/vantage-spec/src/kinds/api/idp.rs:20`). The provider has no HTTP route that ends a session or lists sessions either. So the floor app, a process of its own, can't forget a printer. The desk is a `kind: rest` API in the provider's project (`provider/idp/api/desk.yaml`), served by the same vantage-server as realm `vantage-oidc` with `--api vantage_oidc=127.0.0.1:8191 --api desk=127.0.0.1:8199` (`provider/start.sh`). That works because `--api a=… --api b=…` installs the `idp::` extension for the whole process. `vantage-server/crates/server/src/idp.rs` (`ScriptSlot`) notes that with IdPs on several backends, bodies reach only the first. An `idp-mock` gets no `idp::` functions at all, so there is no desk beside a mock.
+
+Suggestion: an admin API on the provider (sessions, forget a device, end a person's sessions), taken with a `client_credentials` token, so an app in another process can do this. Or let a `kind: idp` API carry actions.
+
+## C18. A device's offline session is named after the phone that approved it
+
+Example: 09.
+
+`idp::sessions` gives an offline session's `device_name`. For the device grant, that is the `User-Agent` of the browser that approved the code (`vantage-lib/vantage-idp/src/http.rs:1847`, `engine.rs:2982`), with the client id when there is none. The printer's own `User-Agent` (`label-printer/1.0`) at `/device_authorization` is not kept. So the desk shows "approved on Mozilla/5.0 (iPhone…)", and two printers one picker approved look the same apart from their times. The test checks this (`approved_on == USER_AGENT`).
+
+Suggestion: keep the device's `User-Agent` from `/device_authorization` as the session's name, and the approver's browser beside it.
+
+## C19. Over REST, someone the app turns away gets the same 401 as a bad token
+
+Example: 09 (Noor's printer, Maya at the desk).
+
+When `resolve` fails with a reason (`action/picker.yaml`: "You don't pick on this floor"), the REST answer is `401 invalid credentials`, with `WWW-Authenticate: Bearer`. The reason goes only to MCP, as a 403 (`vantage-server/crates/server/src/rest/problem.rs:49`, `rest/auth.rs:98`). A device can't tell "sign in again" from "this person may not use me". A printer that signs in again on a 401 would show code after code. `printer.py` doesn't sign in again on a 401, and the test expects the 401.
+
+Suggestion: answer a valid token whose holder is refused with 403 and the reason on REST too, as on MCP.
+
+## C20. An `auth: oidc` session can't read its own identity row
+
+Example: 09.
+
+In `action/print_label.yaml`, `session.identity(session.picker_id)` is refused: "only an action listed in `session.signed_out`, or the identity's own session, may read identity `p-21`". So is `table("picker")`. In the `resolve` action, `session.identity` "can't be called here; read the identity table instead", and `table("picker")` works there. So `picker.yaml` copies the name into a session field, `picker_name`. On the provider side, the desk's session identity is `vantage_oidc_person`, which the provider also reads, so the desk lists people through a second table file on the same SQL table (`provider/idp/table/desk_person.yaml`).
+
+Suggestion: count the row `resolve` returned as the session's own identity, so `session.identity` works for it.
+
+## C21. Offline sessions are lost when the provider restarts
+
+Example: 09.
+
+`provider/idp/datasource/memory.yaml` keeps the protocol tables in memory, and the provider refuses SQL stores for them. So the printer's sign-in survives restarts of the printer, not of the provider: after `provider/stop.sh` every printer shows a code again. The offline session is meant to last 30 days.
+
+Suggestion: name a store in the docs that keeps offline sessions across restarts and that a demo can run without Docker, or let a single-process demo use SQLite.

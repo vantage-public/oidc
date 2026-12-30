@@ -1,0 +1,6 @@
+# No page and no `oidc_provider:`: the label printer signs its picker in, and brings the token.
+session:
+  identity: picker
+  fields:
+    picker_id: {}
+    picker_name: {}   # what the labels say

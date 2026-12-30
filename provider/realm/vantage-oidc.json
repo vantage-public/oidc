@@ -171,6 +171,36 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "label-printer",
+      "name": "09 Label printer",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": ["basic", "profile"],
+      "optionalClientScopes": ["offline_access"],
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "true",
+        "access.token.lifespan": "120"
+      },
+      "protocolMappers": [
+        {
+          "name": "floor",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "floor",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "roles": {
@@ -196,6 +226,7 @@
       "enabled": true,
       "groups": ["/stage-crew"],
       "clientRoles": { "roastery": ["roaster"] },
+      "realmRoles": ["offline_access"],
       "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
     },
     {
@@ -208,6 +239,7 @@
       "enabled": true,
       "groups": ["/box-office"],
       "clientRoles": { "roastery": ["buyer"] },
+      "realmRoles": ["offline_access"],
       "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
     },
     {
@@ -218,6 +250,7 @@
       "firstName": "Noor",
       "lastName": "Visser",
       "enabled": true,
+      "realmRoles": ["offline_access"],
       "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
     }
   ]

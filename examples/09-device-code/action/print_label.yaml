@@ -1,0 +1,12 @@
+kind: script
+description: Print the label for one picked line, in the name of the picker the printer is signed in as.
+params:
+  sku: { type: string }
+  bin: { type: string }
+  quantity: { type: int }
+body: |
+  if args.quantity < 1 { fail("Nothing to label: the quantity is 0."); }
+  let id = `L-${random_string(8)}`;
+  table("label").insert(#{ id: id, picker_id: session.picker_id, sku: args.sku, bin: args.bin,
+                           quantity: args.quantity });
+  #{ id: id, text: `${args.quantity} x ${args.sku} from ${args.bin}, picked by ${session.picker_name}` }

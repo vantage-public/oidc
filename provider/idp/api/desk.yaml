@@ -1,0 +1,19 @@
+# The device desk of realm `vantage-oidc`, at http://127.0.0.1:8199 (../start.sh): where a
+# supervisor sees which label printers are signed in, as whom, and forgets one (09). It runs in
+# the same vantage-server as the realm's provider, because `idp::sessions` and
+# `idp::forget_device` reach only the provider of their own process (CONCERNS.md C17).
+kind: rest
+path: /
+description: >
+  The label printers signed in on the warehouse floor, and forgetting one.
+routes:
+  GET /printers: printers
+  POST /forget_printer: forget_printer
+actions: [printers, forget_printer]
+auth:
+  oidc:
+    token: access
+    trust:
+      - issuer: "${profile.issuer}"   # this realm: ISSUER in ../start.sh
+        audience: device-desk         # tokens made for the desk's own sign-in tool, no other
+        resolve: supervisor

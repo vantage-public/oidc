@@ -11,7 +11,9 @@
 INSERT INTO vantage_oidc_person (id, username, email, name, email_verified) VALUES
   ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01', 'maya', 'maya@example.com', 'Maya Lind',   1),
   ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a02', 'omar', 'omar@example.com', 'Omar Haddad', 1),
-  ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a03', 'noor', 'noor@example.com', 'Noor Visser', 0);
+  ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a03', 'noor', 'noor@example.com', 'Noor Visser', 0),
+  -- 09: a temp on the floor, whom the tests let mistype codes until the provider locks them out.
+  ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a04', 'ines', 'ines@example.com', 'Ines Moreau', 1);
 
 INSERT INTO vantage_oidc_client (id, redirect_uris, backchannel_logout_uri, resource) VALUES
   ('sign-in',       'http://localhost:8101/callback http://127.0.0.1:8101/callback', NULL, NULL),
@@ -24,6 +26,12 @@ INSERT INTO vantage_oidc_client (id, redirect_uris, backchannel_logout_uri, reso
   ('library-agent', 'http://localhost:8126/callback', NULL, NULL),
   ('library',       '', NULL, 'http://127.0.0.1:8106/mcp');
 
+-- 09: two tools with no browser and no redirect, signed in with the device grant. `local_tool`
+-- is the kind that may use it, and the only one that may ask for `offline_access`.
+INSERT INTO vantage_oidc_client (id, redirect_uris, kind) VALUES
+  ('label-printer', '', 'local_tool'),
+  ('device-desk',   '', 'local_tool');
+
 INSERT INTO vantage_oidc_grant (id, client, person, caller, role, groups, delegate) VALUES
   -- 02: Keycloak's groups, as the groups of a grant in `groups`.
   ('g-groups-maya',   'groups',   '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01', NULL, 'member', '/stage-crew', 0),
@@ -32,7 +40,9 @@ INSERT INTO vantage_oidc_grant (id, client, person, caller, role, groups, delega
   ('g-roastery-maya', 'roastery', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01', NULL, 'roaster', NULL, 0),
   ('g-roastery-omar', 'roastery', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a02', NULL, 'buyer',   NULL, 0),
   -- 06: the agent may ask for tokens for the library, as the person who signs in.
-  ('g-library-agent', 'library',  NULL, 'library-agent', 'agent', NULL, 1);
+  ('g-library-agent', 'library',  NULL, 'library-agent', 'agent', NULL, 1),
+  -- 09: Omar runs the floor, so the device desk (api/desk.yaml) lets him forget a printer.
+  ('g-desk-omar',     'device-desk', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a02', NULL, 'supervisor', NULL, 0);
 
 -- realm emea
 INSERT INTO emea_person (id, username, email, name) VALUES
