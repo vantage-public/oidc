@@ -55,6 +55,11 @@ INSERT INTO vantage_oidc_client (id, redirect_uris, backchannel_logout_uri, proo
   ('hr',   '', NULL, 'people', 'system:serviceaccount:people:hr'),
   ('rota', 'http://127.0.0.1:8113/callback', 'http://127.0.0.1:8113/backchannel-logout', NULL, NULL);
 
+-- 13: two old services that speak only SAML. Their entity ids are their metadata addresses.
+INSERT INTO vantage_oidc_client (id, redirect_uris, saml_entity_id, saml_acs_url) VALUES
+  ('wiki',     '', 'http://127.0.0.1:8115/saml/metadata', 'http://127.0.0.1:8115/saml/acs'),
+  ('handbook', '', 'http://127.0.0.1:8116/saml/metadata', 'http://127.0.0.1:8116/saml/acs');
+
 INSERT INTO vantage_oidc_grant (id, client, person, caller, role, groups, delegate) VALUES
   -- 02: Keycloak's groups, as the groups of a grant in `groups`.
   ('g-groups-maya',   'groups',   '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01', NULL, 'member', '/stage-crew', 0),
@@ -71,7 +76,10 @@ INSERT INTO vantage_oidc_grant (id, client, person, caller, role, groups, delega
   ('c-payroll-expenses',  'payroll', NULL, 'expenses',  'claims',     NULL, 1),
   ('c-payroll-reconcile', 'payroll', NULL, 'reconcile', 'reconciler', NULL, 0),
   -- 11: only Priya may see and approve payouts.
-  ('g-payouts-priya', 'payouts', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a05', NULL, 'finance', NULL, 0);
+  ('g-payouts-priya', 'payouts', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a05', NULL, 'finance', NULL, 0),
+  -- 13: Maya edits the wiki, Omar reads it. Anyone else is a `member` there.
+  ('g-wiki-maya', 'wiki', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01', NULL, 'editor', NULL, 0),
+  ('g-wiki-omar', 'wiki', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a02', NULL, 'reader', NULL, 0);
 
 -- realm emea
 INSERT INTO emea_person (id, username, email, name) VALUES

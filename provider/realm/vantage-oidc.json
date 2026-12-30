@@ -234,6 +234,66 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "http://127.0.0.1:8115/saml/metadata",
+      "name": "13 Team wiki (SAML)",
+      "enabled": true,
+      "protocol": "saml",
+      "redirectUris": ["http://127.0.0.1:8115/saml/acs"],
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "frontchannelLogout": false,
+      "attributes": {
+        "saml_assertion_consumer_url_post": "http://127.0.0.1:8115/saml/acs",
+        "saml.server.signature": "true",
+        "saml.assertion.signature": "true",
+        "saml.client.signature": "false",
+        "saml.signature.algorithm": "RSA_SHA256",
+        "saml_signature_canonicalization_method": "http://www.w3.org/2001/10/xml-exc-c14n#",
+        "saml_force_name_id_format": "true",
+        "saml_name_id_format": "persistent",
+        "saml.authnstatement": "true"
+      },
+      "protocolMappers": [
+        { "name": "email", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+          "config": { "user.attribute": "email", "attribute.name": "email", "attribute.nameformat": "Basic" } },
+        { "name": "givenName", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+          "config": { "user.attribute": "firstName", "attribute.name": "givenName", "attribute.nameformat": "Basic" } },
+        { "name": "surname", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+          "config": { "user.attribute": "lastName", "attribute.name": "surname", "attribute.nameformat": "Basic" } },
+        { "name": "roles", "protocol": "saml", "protocolMapper": "saml-role-list-mapper",
+          "config": { "attribute.name": "roles", "attribute.nameformat": "Basic", "single": "false" } }
+      ]
+    },
+    {
+      "clientId": "http://127.0.0.1:8116/saml/metadata",
+      "name": "13 Staff handbook (SAML)",
+      "enabled": true,
+      "protocol": "saml",
+      "redirectUris": ["http://127.0.0.1:8116/saml/acs"],
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "frontchannelLogout": false,
+      "attributes": {
+        "saml_assertion_consumer_url_post": "http://127.0.0.1:8116/saml/acs",
+        "saml.server.signature": "true",
+        "saml.assertion.signature": "true",
+        "saml.client.signature": "false",
+        "saml.signature.algorithm": "RSA_SHA256",
+        "saml_signature_canonicalization_method": "http://www.w3.org/2001/10/xml-exc-c14n#",
+        "saml_force_name_id_format": "true",
+        "saml_name_id_format": "persistent",
+        "saml.authnstatement": "true"
+      },
+      "protocolMappers": [
+        { "name": "email", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+          "config": { "user.attribute": "email", "attribute.name": "email", "attribute.nameformat": "Basic" } },
+        { "name": "givenName", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+          "config": { "user.attribute": "firstName", "attribute.name": "givenName", "attribute.nameformat": "Basic" } },
+        { "name": "surname", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+          "config": { "user.attribute": "lastName", "attribute.name": "surname", "attribute.nameformat": "Basic" } }
+      ]
     }
   ],
   "authenticationFlows": [
@@ -289,6 +349,10 @@
       "payouts": [
         { "name": "finance", "description": "Sees and approves payouts" }
       ],
+      "http://127.0.0.1:8115/saml/metadata": [
+        { "name": "editor", "description": "Edits the wiki" },
+        { "name": "reader", "description": "Reads the wiki" }
+      ],
       "roastery": [
         { "name": "buyer", "description": "Sees what the coffee costs" },
         { "name": "roaster", "description": "Takes bags out of the stock" }
@@ -309,7 +373,7 @@
       "lastName": "Lind",
       "enabled": true,
       "groups": ["/stage-crew"],
-      "clientRoles": { "roastery": ["roaster"] },
+      "clientRoles": { "roastery": ["roaster"], "http://127.0.0.1:8115/saml/metadata": ["editor"] },
       "realmRoles": ["offline_access"],
       "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
     },
@@ -322,7 +386,7 @@
       "lastName": "Haddad",
       "enabled": true,
       "groups": ["/box-office"],
-      "clientRoles": { "roastery": ["buyer"] },
+      "clientRoles": { "roastery": ["buyer"], "http://127.0.0.1:8115/saml/metadata": ["reader"] },
       "realmRoles": ["offline_access"],
       "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
     },

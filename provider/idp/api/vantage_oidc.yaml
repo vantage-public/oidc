@@ -29,3 +29,6 @@ idp:
     callers: [hr]
     groups:
       Kitchen: { client: rota, role: cook }
+  # 13: a SAML identity provider at http://127.0.0.1:8191/saml, for the clients with
+  # `saml_entity_id`. The NameID is persistent: pairwise, one per person and service provider.
+  saml: {}
