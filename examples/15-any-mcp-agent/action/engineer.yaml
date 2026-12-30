@@ -1,0 +1,8 @@
+# Runs for a token that passed every check: is it someone on the on-call rota? Which agent
+# brought it doesn't matter here: the provider decided that.
+kind: script
+params: { claims: { type: json } }
+body: |
+  let id = session.find_identity(args.claims);
+  if id == () { fail("You aren't on the on-call rota."); }   // the agent gets a 403
+  #{ engineer_id: id }

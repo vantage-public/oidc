@@ -275,3 +275,35 @@ Example: 14 (seen by hand: Dana 1 and Aiko 3 passkeys before `provider/stop.sh` 
 Passkeys are `Role::Credential` rows in the provider's store (`vantage-lib/vantage-idp/src/passkeys.rs:377`), and so are the enrolment links. With this demo's `store: memory` (`provider/idp/datasource/memory.yaml`), a restart takes them all, without a word: staff whose passkey is gone get "That didn't work.", as for a broken one, and need a new link. The softlock counters go too, which is the only way this demo has to end a lock early. As in C31, the store can't be SQL here.
 
 Suggestion: warn at start when `passkeys:` runs on `store: memory`, or refuse it outside a `local` profile.
+
+## C35. `idp::sessions` and `idp::forget_device` need a client filter
+
+Example: 09 (`provider/idp/action/printers.yaml` and `forget_printer.yaml`).
+
+`idp::sessions(person)` lists one person's sessions, so the desk finds the printers' sessions by looping over every person (`for person in table("desk_person").list()`) and every session of each, keeping those of client `label-printer`. `forget_printer` loops the same way to check that the id is a printer's before `idp::forget_device` ends it. Both are O(people) store reads per request.
+
+Suggestion: let `idp::sessions` take a client filter (all sessions of one client, across people), and let `idp::forget_device` take the client the session must belong to.
+
+## C36. The full provider's metadata-document clients can't be tried on one machine
+
+Example: 15 (the whole sign-in runs at the idp-mock only; at `idp` the tests show the refusals).
+
+`mcp_clients.allow` takes only exact `https://` URLs (`vantage-lib/vantage-spec/src/kinds/api/idp.rs:270`), and the provider fetches them with reqwest, whose TLS here is native-tls (`default-tls`, checked with `cargo tree -e features`): the system's trust store. A local agent's document over https needs a certificate this machine trusts, so a CA in the macOS keychain, which this demo can't add. The one way round, `MetadataClients::allow_http_loopback`, is for the crate's tests: "No config reaches it" (`vantage-lib/vantage-idp/src/metadata.rs:93`). So the provider refuses Night Owl's `http://127.0.0.1:8119/client.json` without a request, and for the listed `https://localhost:8119/client.json` it connects, gets no TLS answer from the agent's http listener, and refuses that too: `invalid_client`, "unknown or inactive client" both times, with nothing in the provider's log to say which. PAR, `resource` and the "tokens only for a `resource`" rule for such clients are untested here at `idp`; 06 shows `resource` with a registered agent.
+
+Suggestion: let a `local` profile take loopback `http://` URLs on `mcp_clients.allow`, as the tests' switch does, or take a CA file for document fetches. Log `client_metadata_refused` with its reason by default.
+
+## C37. At an idp-mock, an MCP server takes tokens for one agent at a time
+
+Example: 15 (`start.sh` sets `MCP_AUDIENCE` to Night Owl's document URL for `idp-mock`).
+
+The mock refuses `resource` (C7), so a metadata-document client's access token has `aud` = its client id, the document's URL (`"aud": "http://127.0.0.1:8119/client.json"`, read from a token). An MCP server that wants tokens made for it can't name itself, so it has to list each agent by its URL. That undoes "any agent": a second agent, at another port, is refused by the desk until it is added. The full provider makes the token for the server's address, as 06 shows.
+
+Suggestion: let the mock take `resource` for any loopback URL and put it in `aud`, as it takes any loopback document.
+
+## C38. No metadata-document clients at Keycloak here
+
+Example: 15 (`start.sh` refuses Keycloak; every test skipped there).
+
+The brief's Keycloak list for these examples is device grant, token exchange, step-up and SAML. Whether this Keycloak can take a client metadata document was not checked (no network), and its realm in `provider/realm/` has no such setting. 06 shows an MCP agent at Keycloak with a registered client.
+
+Suggestion: none for now. Revisit when Keycloak documents CIMD support.

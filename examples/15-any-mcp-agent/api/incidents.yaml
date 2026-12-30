@@ -1,0 +1,19 @@
+kind: rest
+path: /api
+description: >
+  The on-call desk: the incidents open now, and acknowledging one as the engineer who signed in.
+mcp: { mount: main }       # http://127.0.0.1:8118/mcp
+entities:
+  - name: incidents        # the tool list_incidents
+    observe: incident
+    params: { columns: [id, title, service, opened_at, acknowledged_by], default_sort: opened_at }
+    methods: [list]
+actions: [acknowledge]     # the tool acknowledge
+auth:
+  oidc:
+    token: access
+    trust:
+      - issuer: "${profile.issuer}"          # ISSUER in start.sh; agents are told to sign in there
+        audience: "${profile.mcp_audience}"  # MCP_AUDIENCE in start.sh: only tokens made for this
+                                             # address (MCP_URL), where the provider can say so
+        resolve: engineer

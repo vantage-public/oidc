@@ -1,0 +1,8 @@
+datasource: main
+title: Incident
+columns:
+  id: { type: string, flags: [id] }
+  title: { type: string, flags: [title] }
+  service: { type: string }
+  opened_at: { type: string }
+  acknowledged_by: { type: string }   # the engineer's handle on the rota, empty while nobody is on it
