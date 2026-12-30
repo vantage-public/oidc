@@ -56,7 +56,8 @@ auth:
     token: access
     trust:
       - issuer: "${profile.issuer}"        # ISSUER in start.sh; agents are told to sign in there
-        audience: "${profile.mcp_url}"     # MCP_URL in start.sh: only tokens made for this address
+        audience: "${profile.mcp_audience}"   # MCP_AUDIENCE in start.sh: only tokens made for this
+                                              # address (MCP_URL)
         resolve: member
 ```
 
@@ -102,6 +103,15 @@ The standards: [MCP authorization](https://modelcontextprotocol.io/specification
 - Behind a proxy, set `trust_forwarded` in `api/library.yaml`. Without it all members share the proxy's address, and one agent that keeps being refused can make the others wait.
 - Your provider must let you choose the audience of its access tokens. Google can't, so it needs a provider such as Keycloak in front.
 
+## Provider
+
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`. See the [top README](../../README.md#provider). What differs:
+
+- With `idp`, the agent asks for the library with `resource`, as with Keycloak, and gets a token whose `aud` is the MCP address. The client `library` in `provider/idp/seeds/seed.sql` has that address, and a grant lets `library-agent` ask for it. 01's client has no such grant, so the provider refuses it before anyone signs in.
+- There is no consent page. "Continue as Maya Lind" stands in its place, naming `library-agent`.
+- An `idp-mock` refuses `resource`, so an agent that sends it, as Claude Code does, can't sign in there. The tests' agent leaves it out, and `MCP_AUDIENCE` is `library-agent`, the agent's client.
+- The members' accounts are at the provider, so `seed.sh` links them to the one `PROVIDER` names. `start.sh` seeds again when you change it.
+
 ## Tests
 
-With the app running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. They put the due dates back. They also agree to the provider's question for `maya` and `noor`, so to see it again, take Keycloak down first.
+With the app running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. They put the due dates back. They also agree to the provider's question for `maya` and `noor`, so to see it again, take Keycloak down first. With another provider, run them with the same `PROVIDER`.

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from browser import APP, REALM, Browser, Socket, asks_for
+from browser import APP, REALM, Browser, Socket, asks_for, pages
 from conftest import end_at_provider
 
 DATABASE = Path(__file__).parent.parent / "data" / "app.db"
@@ -83,9 +83,15 @@ def test_another_doctor_signs_in_after_one_who_walked_away(browser):
     make_older(browser, created_at=timedelta(seconds=21))
     assert page.closed_with() == SIGNED_OUT
     form = browser.follow(browser.get("/v1/login"))
-    assert asks_for(form) == {"password"}, "the provider still has Maya signed in"
-    form = browser.restart_login(form)
-    assert asks_for(form) == {"username", "password"}
+    if pages.PROVIDER == "keycloak":
+        assert asks_for(form) == {"password"}, "the provider still has Maya signed in"
+        form = browser.restart_login(form)
+        assert asks_for(form) == {"username", "password"}
+    else:
+        # `prompt: login`: the provider asks who signs in each time, even with Maya's session
+        # still there. It ends hers when Omar's begins.
+        assert pages.signed_in_at_provider(browser.http.cookies, "vantage-oidc")
+        assert pages.at_sign_in(form)
     browser.follow(browser.fill_in(form, "omar"))
     assert browser.open_page().run("my_visit")["name"] == "Omar Haddad"
 
@@ -95,8 +101,13 @@ def test_signing_out_here_signs_out_at_the_provider(browser):
     page = browser.open_page()
     assert str(browser.follow(browser.sign_out()).url).startswith(f"{APP}/?")
     assert page.closed_with() == SIGNED_OUT
+    if pages.PROVIDER != "keycloak":
+        assert not pages.signed_in_at_provider(browser.http.cookies, "vantage-oidc")
     form = browser.follow(browser.get("/v1/login"))
-    assert asks_for(form) == {"username", "password"}, "nobody is signed in there"
+    if pages.PROVIDER == "keycloak":
+        assert asks_for(form) == {"username", "password"}, "nobody is signed in there"
+    else:
+        assert pages.at_sign_in(form), "nobody is signed in there"
 
 
 def test_signing_in_at_another_console_closes_the_first(browser):
@@ -110,12 +121,15 @@ def test_signing_in_at_another_console_closes_the_first(browser):
     assert other.run("my_visit")
 
 
+@pages.runs_on("keycloak", "idp",
+               why="an idp-mock sends no back-channel logout: its clients have no "
+                   "backchannel_logout_uri (CONCERNS.md C11)")
 def test_a_sign_out_at_the_provider_closes_the_open_page(browser):
     someone_else = Browser()
     browser.sign_in("maya")
     someone_else.sign_in("omar")
     page, other = browser.open_page(), someone_else.open_page()
-    end_at_provider(stored(browser, "sid"))
+    end_at_provider(stored(browser, "sid"), stored(browser, "id_token"))
     assert page.closed_with() == SIGNED_OUT
     assert not browser.open_page().signed_in()
     assert other.run("my_visit")

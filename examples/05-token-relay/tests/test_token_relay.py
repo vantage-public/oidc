@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from browser import REALM, Browser
+from browser import Browser, pages
 from conftest import METERS
 
 DATABASE = Path(__file__).parent.parent / "portal" / "data" / "app.db"
@@ -38,19 +38,31 @@ def meters_api(token: str | None) -> httpx.Response:
     return httpx.get(f"{METERS}/meters", headers=headers, timeout=4)
 
 
+def ask_for_token(**form) -> dict:
+    """What the provider's token endpoint answers. Keycloak wants the client's secret; Vantage's
+    provider has none, and takes these clients as public ones."""
+    endpoint = pages.endpoints("vantage-oidc")["token_endpoint"]
+    client, secret = form.pop("client"), form.pop("secret")
+    if pages.PROVIDER == "keycloak":
+        answer = httpx.post(endpoint, auth=(client, secret), data=form)
+    else:
+        answer = httpx.post(endpoint, data={**form, "client_id": client})
+    return answer.raise_for_status().json()
+
+
 def token_for_another_app(browser: Browser) -> str:
     """An access token of the same person at the same provider, for 01's client."""
     back = "http://127.0.0.1:8101/callback"
     ask = {"client_id": "sign-in", "redirect_uri": back, "response_type": "code", "scope": "openid",
-           "code_challenge": CHALLENGE, "code_challenge_method": "S256"}
-    answer = browser.get(f"{REALM}/protocol/openid-connect/auth", params=ask)
+           "code_challenge": CHALLENGE, "code_challenge_method": "S256",
+           "state": "s" * 16, "nonce": "n" * 16}
+    answer = browser.get(pages.endpoints("vantage-oidc")["authorization_endpoint"], params=ask)
+    # The Vantage provider asks "Continue as" first: 01 is a public client.
+    answer = pages.through(browser, answer, stop_at=back)
     code = httpx.URL(browser.follow(answer, stop_at=back).headers["location"]).params["code"]
-    return httpx.post(
-        f"{REALM}/protocol/openid-connect/token",
-        auth=("sign-in", "demo-only-sign-in-client-secret-never-reuse"),
-        data={"grant_type": "authorization_code", "code": code, "redirect_uri": back,
-              "code_verifier": VERIFIER},
-    ).raise_for_status().json()["access_token"]
+    return ask_for_token(client="sign-in", secret="demo-only-sign-in-client-secret-never-reuse",
+                         grant_type="authorization_code", code=code, redirect_uri=back,
+                         code_verifier=VERIFIER)["access_token"]
 
 
 def ids(meters: list[dict]) -> set[str]:
@@ -92,14 +104,12 @@ def test_the_api_takes_an_access_token_and_nothing_else(browser):
     landed = browser.sign_in("maya")
     [token, refresh_token] = last_session("access_token", "refresh_token")
     assert ids(meters_api(token).json()["data"]) == MAYAS
-    renewed = httpx.post(
-        f"{REALM}/protocol/openid-connect/token",
-        auth=("energy-portal", "demo-only-energy-portal-client-secret-never-reuse"),
-        data={"grant_type": "refresh_token", "refresh_token": refresh_token},
-    ).raise_for_status().json()
+    renewed = ask_for_token(client="energy-portal",
+                            secret="demo-only-energy-portal-client-secret-never-reuse",
+                            grant_type="refresh_token", refresh_token=refresh_token)
     forged = token[:-8] + ("A" * 8 if token[-8:] != "A" * 8 else "B" * 8)
     elsewhere = token_for_another_app(browser)
-    for wrong in (None, forged, renewed["id_token"], elsewhere, browser.session_cookie()):
+    for wrong in (None, forged, renewed.get("id_token"), elsewhere, browser.session_cookie()):
         assert meters_api(wrong).status_code == 401
     # The page never has the token.
     for answer in (landed, browser.api("/me"), browser.api("/meters")):

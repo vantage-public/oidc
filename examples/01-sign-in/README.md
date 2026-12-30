@@ -115,9 +115,17 @@ Who is invited, and the roles. The invite is read only on the first sign-in, so 
 - Set `SECRET_OIDC_CLIENT` from your secret store: 32 characters or more, never the demo one. Or [sign in without a client secret](../../docs/no-client-secret.md).
 - Don't use `start.sh`, which is for this machine only. Run `vantage-server --static web`, without `--localhost`, behind https.
 
+## Provider
+
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8101. See the [top README](../../README.md#provider). What differs:
+
+- You pick a person instead of typing a password.
+- With `idp`, Noor's email isn't verified in the provider's directory, so the app turns her away as with Keycloak. To change someone's email, change their row in the directory.
+- An `idp-mock` counts every email as verified, and its people are fixed in its API file, so the tests for Noor and for a changed email are skipped there.
+
 ## Tests
 
-With the app running:
+With the app running (with another provider, run them with the same `PROVIDER`):
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate

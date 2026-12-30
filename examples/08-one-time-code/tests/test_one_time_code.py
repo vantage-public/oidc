@@ -6,7 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from browser import PROVIDER, asks_for_a_code, phone_code
+from browser import PROVIDER, asks_for_a_code, pages, phone_code
+
+NO_CODES = ("Vantage's provider asks for no one-time code: the idp-mock has no second factor, and "
+            "nobody's sign-in carries `otp` in `amr` (CONCERNS.md C8)")
 
 DATABASE = Path(__file__).parent.parent / "data" / "app.db"
 
@@ -32,6 +35,7 @@ def letter(running_app):
             db.execute("DELETE FROM item WHERE id = 'i-test'")
 
 
+@pages.runs_on("keycloak", why=NO_CODES)
 def test_a_password_and_a_code_open_the_safe(browser, letter):
     form = browser.enter_password("maya")
     assert asks_for_a_code(form)
@@ -63,6 +67,16 @@ def test_a_password_alone_does_not(browser, letter):
     assert browser.delete("/contents/i-test").status_code == 403 and letter()
 
 
+@pages.runs_on("idp", "idp-mock", why="at Keycloak Maya enters a code")
+def test_at_the_vantage_provider_nobody_opens_the_safe(browser, letter):
+    """Maya has a phone at Keycloak. The Vantage provider asks her for no code, so the safe stays
+    shut for her too: what an app that wants a second factor sees from a provider without one."""
+    assert not asks_for_a_code(browser.enter_password("maya"))
+    assert browser.api("/me").json() == {"name": "Maya Lind", "code_used": False}
+    assert browser.api("/contents").status_code == 403 and letter()
+
+
+@pages.runs_on("keycloak", why="setting up a phone is Keycloak's page (`kc_action`); " + NO_CODES)
 def test_a_password_alone_cannot_add_a_phone(browser):
     """Else whoever has Omar's password could set up a phone of their own and open the safe."""
     provider = browser.get("/api/login").headers["location"]

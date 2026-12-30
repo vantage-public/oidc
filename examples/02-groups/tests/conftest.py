@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from browser import APP, PROVIDER, REALM, Browser
+from browser import APP, REALM, Browser, pages
 
 
 @pytest.fixture(scope="session")
@@ -20,18 +20,38 @@ def browser(running_app) -> Browser:
 
 
 def administrator() -> httpx.Client:
-    """The provider's administrator. The token lasts about a minute."""
+    """Keycloak's administrator. The token lasts about a minute."""
     token = httpx.post(
-        f"{PROVIDER}/realms/master/protocol/openid-connect/token",
+        f"{pages.KEYCLOAK}/realms/master/protocol/openid-connect/token",
         data={"grant_type": "password", "client_id": "admin-cli",
               "username": "admin", "password": "demo-admin"},
     ).raise_for_status().json()["access_token"]
     return httpx.Client(headers={"Authorization": f"Bearer {token}"}, timeout=4)
 
 
+def vantage_groups(change):
+    """At the Vantage provider, groups are those of the person's grant in this app (`groups`),
+    a row in its directory. An idp-mock's are fixed in its API file."""
+    if pages.PROVIDER == "idp-mock":
+        pytest.skip("idp-mock: an idp-mock's people are fixed in its API file (CONCERNS.md C5)")
+    undo = []
+
+    def apply(username: str, *args) -> None:
+        now = pages.groups("vantage-oidc", "groups", username)
+        undo.append(pages.set_groups("vantage-oidc", "groups", username, change(now, *args)))
+
+    return apply, undo
+
+
 @pytest.fixture
 def leave_group():
     """leave_group(username, group): undone after the test."""
+    if pages.PROVIDER != "keycloak":
+        leave, undo = vantage_groups(lambda now, group: [g for g in now if g != f"/{group}"])
+        yield leave
+        for step in reversed(undo):
+            step()
+        return
     admin = administrator()
     users = REALM.replace("/realms/", "/admin/realms/") + "/users"
     left = []
@@ -51,6 +71,12 @@ def leave_group():
 @pytest.fixture
 def join_group():
     """join_group(username, group): undone after the test."""
+    if pages.PROVIDER != "keycloak":
+        join, undo = vantage_groups(lambda now, group: [*now, f"/{group}"])
+        yield join
+        for step in reversed(undo):
+            step()
+        return
     admin = administrator()
     base = REALM.replace("/realms/", "/admin/realms/")
     joined = []
@@ -68,7 +94,14 @@ def join_group():
 
 @pytest.fixture
 def join_new_group():
-    """join_new_group(username, parent, name): a group made for the test and removed after it."""
+    """join_new_group(username, parent, name): a group made for the test and removed after it.
+    At the Vantage provider a group is only a path in a grant, so it needs no making."""
+    if pages.PROVIDER != "keycloak":
+        join, undo = vantage_groups(lambda now, parent, name: [*now, f"/{parent}/{name}"])
+        yield lambda username, parent, name: join(username, parent, name)
+        for step in reversed(undo):
+            step()
+        return
     admin = administrator()
     base = REALM.replace("/realms/", "/admin/realms/")
     made = []

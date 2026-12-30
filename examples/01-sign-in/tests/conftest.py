@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from browser import APP, PROVIDER, REALM, Browser
+from browser import APP, REALM, Browser, pages
 
 
 @pytest.fixture(scope="session")
@@ -20,9 +20,9 @@ def browser(running_app) -> Browser:
 
 
 def administrator() -> httpx.Client:
-    """The provider's administrator. The token lasts about a minute."""
+    """Keycloak's administrator. The token lasts about a minute."""
     token = httpx.post(
-        f"{PROVIDER}/realms/master/protocol/openid-connect/token",
+        f"{pages.KEYCLOAK}/realms/master/protocol/openid-connect/token",
         data={"grant_type": "password", "client_id": "admin-cli",
               "username": "admin", "password": "demo-admin"},
     ).raise_for_status().json()["access_token"]
@@ -31,7 +31,14 @@ def administrator() -> httpx.Client:
 
 @pytest.fixture
 def change_email():
-    """change_email(username, new): undone after the test."""
+    """change_email(username, new): undone after the test. At Keycloak through its admin API, at
+    the Vantage provider in its people table."""
+    if pages.PROVIDER == "idp":
+        undo = []
+        yield lambda username, new: undo.append(pages.change_email("vantage-oidc", username, new))
+        for step in undo:
+            step()
+        return
     admin = administrator()
     users = REALM.replace("/realms/", "/admin/realms/") + "/users"
     before = []

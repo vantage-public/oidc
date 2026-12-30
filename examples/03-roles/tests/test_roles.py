@@ -8,7 +8,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from browser import APP, Browser
+from browser import APP, Browser, pages
 
 DATABASE = Path(__file__).parent.parent / "data" / "app.db"
 COFFEE = "finca-el-roble"
@@ -55,7 +55,9 @@ def assert_not_allowed(browser: Browser) -> None:
 
 def test_without_a_role_the_stock_is_there_and_its_price_is_not(browser):
     browser.sign_in("noor")
-    assert browser.api("/me").json()["roles"] == []
+    # Vantage's provider gives everyone one role: Noor, who has none at Keycloak, is a `member`.
+    no_role = [] if pages.PROVIDER == "keycloak" else ["member"]
+    assert browser.api("/me").json()["roles"] == no_role
     stock = coffees(browser)
     assert len(stock) == 6 and all("cost_price" not in coffee for coffee in stock.values())
     assert_not_allowed(browser)

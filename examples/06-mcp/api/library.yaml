@@ -14,5 +14,6 @@ auth:
     token: access
     trust:
       - issuer: "${profile.issuer}"        # ISSUER in start.sh; agents are told to sign in there
-        audience: "${profile.mcp_url}"     # MCP_URL in start.sh: only tokens made for this address
+        audience: "${profile.mcp_audience}"   # MCP_AUDIENCE in start.sh: only tokens made for this
+                                              # address (MCP_URL)
         resolve: member

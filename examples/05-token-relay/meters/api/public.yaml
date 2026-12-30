@@ -14,5 +14,6 @@ auth:
     token: access           # an access token, never the ID token of someone's sign-in
     trust:
       - issuer: "${profile.issuer}"        # ISSUER in start.sh
-        audience: meters    # issued for this API, not for another one
+        audience: "${profile.meters_audience}"   # METERS_AUDIENCE in start.sh: issued for this API,
+                                                 # not for another one
         resolve: caller
