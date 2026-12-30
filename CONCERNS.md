@@ -219,3 +219,19 @@ Example: 11 (one test checks the refusal, on `idp` only; `STEP_UP=fresh` there).
 `provider/idp/lib/realm.rhai` lists `acr_levels() { ["pwd", "mfa"] }`, and the upstream has an `acr_map` (`provider/idp/api/vantage_oidc.yaml`). But an upstream's `acr` counts only through its `acr_map` (`vantage-lib/vantage-idp/src/upstream.rs:857`), and the idp-mock never sends one: it signs in with `requested_acr`, which is none, because a mock's `acr_levels` are empty and a mock takes no `policy` (`vantage-lib/vantage-spec/src/kinds/api/idp.rs:80`). `acr` is a reserved claim, so a mock identity can't set it either. So with `acr_values=mfa`, or even `pwd`, the provider refuses the sign-in: "the sign-in at the upstream was not strong enough for this application" (`upstream.rs:969`). It is right to refuse, but the discovery document still says `acr_values_supported: ["pwd", "mfa"]`. On `idp` and `idp-mock` the app asks only for a fresh sign-in (`max_age=0`) and judges it by `auth_time`. Only the passkey second factor (needs a WebAuthn harness and a host name, not `127.0.0.1`) would give `mfa` here.
 
 Suggestion: let a mock identity say how it signed in (`acr: mfa`, `amr: [pwd, otp]`), or give the mock's picker a "with a second factor" button that signs in with the requested acr. That would make step-up testable without Keycloak.
+
+## C28. Switching someone off over SCIM sends the back-channel logouts late
+
+Example: 12 (worked round in `hr/hr.py fire`, which makes one more token request).
+
+Deactivation runs `end_all(person, "scim")` (`vantage-lib/vantage-idp/src/scim.rs:879`). That ends the SSO sessions and queues a back-channel logout for each app in the outbox (`engine.rs:4251`, `queue_backchannel`). But only `/token`, `/revoke` and `/logout` start the delivery (`IdpApi::kick_outbox`, `http.rs:726`, called at `http.rs:1684`, `1973`, `2084`), and the SCIM handler doesn't. So the rota kept Lucas signed in after he was fired: still 200 three seconds later, checked by hand. It ended 0.3 s after an unrelated, failed request to `/token`. On a quiet provider, a fired person keeps their app sessions until someone else signs in somewhere. `hr.py fire` checks the result with a new token, and that request sends the logouts.
+
+Suggestion: kick the outbox at the end of every SCIM request that ended a session, and from any `idp::` script function that does.
+
+## C29. SCIM needs the full provider
+
+Example: 12 (`start.sh` refuses the other providers; every test skipped there).
+
+An `idp-mock` takes no `scim:` ("is a `kind: idp` setting", `vantage-lib/vantage-spec/src/kinds/api/idp.rs:85`), and its people are fixed (C5), so there is nothing to provision. Keycloak serves no SCIM endpoint in the setup here. Its SCIM support is an extension, or at most a preview feature (not checked: no network), and this example doesn't add either.
+
+Suggestion: let a mock take `scim:` with its identities as the starting directory, kept in memory, so an HR integration can be tried without the directory tables.

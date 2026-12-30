@@ -48,6 +48,13 @@ INSERT INTO vantage_oidc_client (id, redirect_uris, kind, resource, proof_issuer
 INSERT INTO vantage_oidc_client (id, redirect_uris) VALUES
   ('payouts', 'http://127.0.0.1:8112/callback');
 
+-- 12: the HR system, which provisions people over SCIM (`scim.callers`) and proves itself with
+-- its platform's token, and the kitchen rota, a public client that hears of ended sessions.
+-- Nobody in the rota is here: HR adds them.
+INSERT INTO vantage_oidc_client (id, redirect_uris, backchannel_logout_uri, proof_issuer, proof_subject) VALUES
+  ('hr',   '', NULL, 'people', 'system:serviceaccount:people:hr'),
+  ('rota', 'http://127.0.0.1:8113/callback', 'http://127.0.0.1:8113/backchannel-logout', NULL, NULL);
+
 INSERT INTO vantage_oidc_grant (id, client, person, caller, role, groups, delegate) VALUES
   -- 02: Keycloak's groups, as the groups of a grant in `groups`.
   ('g-groups-maya',   'groups',   '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01', NULL, 'member', '/stage-crew', 0),

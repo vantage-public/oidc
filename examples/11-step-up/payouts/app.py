@@ -35,6 +35,8 @@ LIMIT = 10_000                   # euros; above it, a payout needs a step-up
 SKEW = 5                         # seconds the provider's clock may be behind this one
 PENDING_FOR = 600                # seconds a sign-in may take
 LOGIN_COOKIE = "payouts_login"   # binds a sign-in to the browser that started it
+SESSION_FOR = 8 * 3600           # seconds a session lasts at most
+IDLE_FOR = 30 * 60               # seconds a session lasts unused
 
 if STEP_UP not in ("mfa", "fresh"):
     raise SystemExit(f"STEP_UP={STEP_UP}: use mfa or fresh")
@@ -194,9 +196,11 @@ class Payouts(BaseHTTPRequestHandler):
         if started["step_up"]:
             return self.stepped_up(started, person)
         cookie = secrets.token_urlsafe(32)
+        now = time.monotonic()
         sessions[cookie] = {"sub": person["sub"], "name": person.get("name") or person["sub"],
-                            "roles": person.get("roles") or []}
-        self.headers_out.append(("Set-Cookie", f"payouts={cookie}; Path=/; HttpOnly; SameSite=Lax"))
+                            "roles": person.get("roles") or [], "started": now, "used": now}
+        self.headers_out.append(("Set-Cookie", f"payouts={cookie}; Path=/; Max-Age={SESSION_FOR}; "
+                                               "HttpOnly; SameSite=Lax"))
         self.redirect("/", 303)
 
     def stepped_up(self, started: dict, person: dict) -> None:
@@ -205,6 +209,11 @@ class Payouts(BaseHTTPRequestHandler):
         who, key = self.session(), started["step_up"]["payout"]
         if not who or who["sub"] != started["step_up"]["sub"] or person["sub"] != who["sub"]:
             return self.page(403, "<p>That sign-in was someone else's: nothing approved.</p>")
+        # The new token says what she may do now: a grant taken away since she signed in
+        # counts, here and for the rest of the session.
+        who["roles"] = person.get("roles") or []
+        if "finance" not in who["roles"]:
+            return self.page(403, "<p>Not approved: you have no grant for payouts any more.</p>")
         why = strong_enough(person, started["asked_at"])
         if why:
             return self.page(403, f"<p>Not approved: {html.escape(why)}.</p>"
@@ -214,8 +223,17 @@ class Payouts(BaseHTTPRequestHandler):
         self.redirect("/", 303)
 
     def session(self) -> dict | None:
+        """The session of this browser's cookie: none after SESSION_FOR seconds, or IDLE_FOR
+        seconds unused."""
         cookie = SimpleCookie(self.headers.get("Cookie") or "").get("payouts")
-        return sessions.get(cookie.value) if cookie else None
+        found = sessions.get(cookie.value) if cookie else None
+        now = time.monotonic()
+        if found and (now - found["started"] > SESSION_FOR or now - found["used"] > IDLE_FOR):
+            sessions.pop(cookie.value, None)
+            return None
+        if found:
+            found["used"] = now
+        return found
 
     # ------------------------------------------------------------------ answers
 

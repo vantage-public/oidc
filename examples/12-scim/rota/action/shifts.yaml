@@ -1,0 +1,5 @@
+# GET /shifts: the kitchen's shifts this week, with the signed-in cook's own marked.
+kind: script
+body: |
+  let all = table("shift").sort("id", "asc").list();
+  all.map(|s| #{ day: s.day, starts: s.starts, station: s.station, mine: s.cook == session.name })

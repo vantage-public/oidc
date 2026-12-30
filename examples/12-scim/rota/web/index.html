@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen rota</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; }
+  body { max-width: 36rem; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif; }
+  td { padding: .25rem .75rem .25rem 0; }
+  .mine { font-weight: 700; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<h1>Kitchen rota</h1>
+<p id="signed-out" hidden><a href="/login">Sign in</a> with your staff account.</p>
+<section id="signed-in" hidden>
+  <p><span id="name"></span>, your shifts are in bold.</p>
+  <table id="shifts"></table>
+  <form method="post" action="/logout"><button>Sign out</button></form>
+</section>
+<script>
+  async function show() {
+    const me = await fetch("/me");
+    if (!me.ok) { document.getElementById("signed-out").hidden = false; return; }
+    document.getElementById("name").textContent = (await me.json()).name;
+    const table = document.getElementById("shifts");
+    for (const s of await (await fetch("/shifts")).json()) {
+      const row = table.insertRow();
+      row.className = s.mine ? "mine" : "";
+      for (const text of [s.day, s.starts, s.station]) row.insertCell().textContent = text;
+    }
+    document.getElementById("signed-in").hidden = false;
+  }
+  show();
+</script>
+</body>
+</html>

@@ -32,7 +32,7 @@ max_age=0          sign her in now, whatever session the provider has
 acr_values=mfa     with a second factor (STEP_UP=mfa, at Keycloak)
 ```
 
-At the callback the app takes the new ID token only if it is Priya's again (`sub`), its `auth_time` is no earlier than when the step-up started, and, with `STEP_UP=mfa`, its `acr` is `mfa`. Then it approves that one payout. The step-up isn't kept: the next big payout asks again.
+At the callback the app takes the new ID token only if it is Priya's again (`sub`), its `auth_time` is no earlier than when the step-up started, and, with `STEP_UP=mfa`, its `acr` is `mfa`. Its `roles` replace the session's, and must still have `finance`: a grant taken away since the morning counts. Then it approves that one payout. The step-up isn't kept: the next big payout asks again.
 
 **Keycloak.** The `payouts` client (`provider/realm/vantage-oidc.json`) has a browser flow of its own, `payouts: a code for big payouts`, with two levels:
 
@@ -74,6 +74,7 @@ The limit (10,000), what counts as strong enough (`strong_enough` in `payouts/ap
 - At Keycloak the step-up asks only for the code. Her password is still good for level 1. A code is taken once: a second step-up in the same 30 seconds needs the next code.
 - `max_age=0` with Keycloak's flow gives a new `auth_time` after the code alone, so the app's freshness check passes there too.
 - At the Vantage provider, someone else can be picked during the step-up. The provider signs them in, and the app refuses the result: "That sign-in was someone else's". At Keycloak the code page has only Priya's name on it.
+- A session lasts 8 hours at most, and 30 minutes unused.
 - The approvals are kept in memory. A restart puts the six payouts back.
 
 ## Before you deploy
@@ -91,6 +92,7 @@ The limit (10,000), what counts as strong enough (`strong_enough` in `payouts/ap
 | a small payout needs only the sign-in she has | ✓ | ✓ | ✓ |
 | a big payout needs a new sign-in | ✓ code | ✓ pick | ✓ pick |
 | a wrong code approves nothing | ✓ | skip (C8, C27) | skip (C8, C27) |
+| a grant taken away before the step-up approves nothing | ✓ | ✓ | skip (C5) |
 | someone else signing in approves nothing | ✓ | ✓ | ✓ |
 | a step-up finishes only in the browser that started it | ✓ | ✓ | ✓ |
 | the provider refuses `mfa` its upstream can't vouch for | skip (C27) | ✓ | skip (C27) |

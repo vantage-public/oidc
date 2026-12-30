@@ -1,0 +1,6 @@
+{
+  "lucas": { "employee": "hr-1042", "email": "lucas@example.com",
+             "given": "Lucas", "family": "Ferreira", "team": "Kitchen" },
+  "sara":  { "employee": "hr-1043", "email": "sara@example.com",
+             "given": "Sara", "family": "Nyberg", "team": "Kitchen" }
+}
