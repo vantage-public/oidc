@@ -1,0 +1,10 @@
+# POST /enrolment_link: a one-time link that adds a passkey for that person, from any browser,
+# within 24 hours. Whoever opens it first gets the passkey, so it goes to the person alone.
+kind: script
+description: A one-time link that adds a passkey for someone on the night shift.
+params:
+  username: { type: string }
+body: |
+  let person = table("kiosk_desk_person").where("username", args.username).first();
+  if person == () { fail("Nobody on the night shift has that name."); }
+  #{ name: person.name, link: idp::passkey_link(person.id) }

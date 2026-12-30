@@ -50,3 +50,13 @@ CREATE TABLE safe_client (id TEXT PRIMARY KEY, redirect_uris TEXT NOT NULL,
   backchannel_logout_uri TEXT, resource TEXT);
 CREATE TABLE safe_grant (id TEXT PRIMARY KEY, client TEXT NOT NULL, person TEXT,
   caller TEXT, role TEXT NOT NULL, groups TEXT, delegate BOOLEAN NOT NULL DEFAULT 0);
+
+-- 14: the night shift's kiosk, a realm of its own on `localhost` (api/kiosk.yaml).
+CREATE TABLE kiosk_person (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL, name TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT 1,
+  email_verified BOOLEAN NOT NULL DEFAULT 1);
+CREATE TABLE kiosk_client (id TEXT PRIMARY KEY, redirect_uris TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'web',
+  backchannel_logout_uri TEXT, resource TEXT);
+CREATE TABLE kiosk_grant (id TEXT PRIMARY KEY, client TEXT NOT NULL, person TEXT,
+  caller TEXT, role TEXT NOT NULL, groups TEXT, delegate BOOLEAN NOT NULL DEFAULT 0);

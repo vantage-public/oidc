@@ -6,7 +6,7 @@ What came up while making `PROVIDER=idp` and `PROVIDER=idp-mock` stand in for Ke
 
 Examples: all, mostly 07.
 
-Keycloak serves four realms under one address, as `/realms/<name>`. A Vantage provider's routes are at the root of its listener. An `idp-mock`'s issuer is `http://<Host header>`, so it can't have a path. One vantage-server serves one API. So each realm is its own process on its own port: the mocks on 8181 to 8184, the IdPs on 8191 to 8194. `provider/start.sh` starts eight processes for `idp`.
+Keycloak serves four realms under one address, as `/realms/<name>`. A Vantage provider's routes are at the root of its listener. An `idp-mock`'s issuer is `http://<Host header>`, so it can't have a path. One vantage-server serves one API. So each realm is its own process on its own port: the mocks on 8181 to 8184, the IdPs on 8191 to 8194, and 14's realm `kiosk` on 8185 and 8195. `provider/start.sh` starts ten processes for `idp`.
 
 Suggestion: let one vantage-server serve several `kind: idp` APIs, each under a path, with the issuer including the path, and let an `idp-mock` take a path prefix.
 
@@ -251,3 +251,27 @@ Example: 13 (seen by hand; the tests don't restart the provider).
 The NameID salt is "made on the first start and kept sealed in the `key` table … never rotated" (`vantage-lib/vantage-idp/src/saml/keys.rs:290`, row `saml-nameid-salt`). With this demo's `store: memory` (`provider/idp/datasource/memory.yaml`), the `key` table goes when the provider stops. A new salt is made at the next start, and every service provider sees new NameIDs: Maya's at the wiki was `eeqiO61r…` before a restart and `UQuPVjTw…` after. A service that keys accounts by NameID would make her a second account. The provider takes no SQL store for these tables ("it needs atomic claims"), so this demo has no way to keep the salt. The signing certificate is new at each start too, so a service provider has to fetch the metadata again (`sp/app.py` reads it at its own start).
 
 Suggestion: refuse `saml:` with `store: memory`, or warn at start that persistent NameIDs won't survive a restart. Or let the salt (and the signing keys) come from `keys_secret`, as the sealing key does.
+
+## C32. Passkeys need an issuer on a host name, and the demo's realms are on 127.0.0.1
+
+Example: 14 (worked round with a realm of its own, `kiosk`, at `http://localhost:8195`).
+
+A passkey's RP id is the issuer's host, and there is no override: `passkeys:` with an IP issuer is refused at load ("need an issuer with a host name; a passkey can't be bound to an IP address", `vantage-lib/vantage-spec/src/kinds/api/idp.rs:286`, and `vantage-lib/vantage-idp/src/passkeys.rs:179`). That is right for WebAuthn, but every realm here is on 127.0.0.1, so that the provider and its idp-mock on `localhost` keep apart cookies (C9). Realm `kiosk` turns that round: the provider on `localhost`, its mock reached as 127.0.0.1 (`provider/idp/application.yaml`, `provider/pages.py` `_ON_LOCALHOST`). Any other app of the realm must then use `localhost` for the provider too, or its sign-ins don't share the provider's cookies.
+
+Suggestion: say in the passkeys docs that a local demo needs `localhost` (or a `*.localhost` name), and that the upstream must then be on another host name.
+
+## C33. Passkeys are the full provider's only
+
+Example: 14 (`start.sh` refuses `idp-mock` and Keycloak; every test skipped there).
+
+An `idp-mock` takes no `passkeys:` (`vantage-lib/vantage-spec/src/kinds/api/idp.rs:83` lists it among the `kind: idp` settings), and its people only pick themselves from a list. Keycloak has passkeys (WebAuthn passwordless), but the brief's Keycloak list for these examples is device grant, token exchange, step-up and SAML, so no Keycloak realm for 14 was made. The `kiosk` realm has no Keycloak counterpart.
+
+Suggestion: none for the mock; a passkey there would prove nothing about the person. Keycloak's passwordless flow could be a follow-up example.
+
+## C34. With `store: memory`, every passkey is gone at a restart
+
+Example: 14 (seen by hand: Dana 1 and Aiko 3 passkeys before `provider/stop.sh` and `start.sh idp`, none after; the tests restart nothing).
+
+Passkeys are `Role::Credential` rows in the provider's store (`vantage-lib/vantage-idp/src/passkeys.rs:377`), and so are the enrolment links. With this demo's `store: memory` (`provider/idp/datasource/memory.yaml`), a restart takes them all, without a word: staff whose passkey is gone get "That didn't work.", as for a broken one, and need a new link. The softlock counters go too, which is the only way this demo has to end a lock early. As in C31, the store can't be SQL here.
+
+Suggestion: warn at start when `passkeys:` runs on `store: memory`, or refuse it outside a `local` profile.

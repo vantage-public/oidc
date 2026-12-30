@@ -1,0 +1,8 @@
+# GET /staff: the kiosk's people, and how many passkeys each has.
+kind: script
+description: The night shift's people and their passkeys.
+body: |
+  table("kiosk_desk_person").list().map(|p| #{
+    username: p.username, name: p.name,
+    passkeys: idp::passkeys(p.id).map(|k| #{ name: k.name, disabled: k.disabled ?? false })
+  })

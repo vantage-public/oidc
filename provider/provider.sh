@@ -17,7 +17,8 @@ issuer() {
   case "$PROVIDER" in
     keycloak) echo "http://localhost:8180/realms/$1" ;;
     idp-mock) echo "http://127.0.0.1:$(provider_port mock "$1")" ;;
-    idp) echo "http://127.0.0.1:$(provider_port idp "$1")" ;;
+    idp) if [ "$1" = kiosk ]; then host=localhost; else host=127.0.0.1; fi   # 14: passkeys
+         echo "http://$host:$(provider_port idp "$1")" ;;
   esac
 }
 
@@ -26,6 +27,7 @@ provider_port() {
   case "$1:$2" in
     mock:vantage-oidc) echo 8181 ;; mock:emea) echo 8182 ;; mock:america) echo 8183 ;; mock:safe) echo 8184 ;;
     idp:vantage-oidc) echo 8191 ;; idp:emea) echo 8192 ;; idp:america) echo 8193 ;; idp:safe) echo 8194 ;;
+    mock:kiosk) echo 8185 ;; idp:kiosk) echo 8195 ;;
   esac
 }
 

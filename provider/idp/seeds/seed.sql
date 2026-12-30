@@ -100,3 +100,13 @@ INSERT INTO safe_person (id, username, email, name) VALUES
   ('b7c1d9e4-6a25-4f38-8d10-3e5f7a9b1c02', 'omar', 'omar@example.com', 'Omar Haddad');
 INSERT INTO safe_client (id, redirect_uris) VALUES
   ('safe', 'http://127.0.0.1:8108/api/callback http://127.0.0.1:8108/');
+
+-- realm kiosk (14): Dana runs the night shift; Aiko and Tomás clock in at the kiosk.
+INSERT INTO kiosk_person (id, username, email, name) VALUES
+  ('c3d4e5f6-0001-4a00-8000-000000000001', 'dana',  'dana@example.com',  'Dana Okoye'),
+  ('c3d4e5f6-0001-4a00-8000-000000000002', 'aiko',  'aiko@example.com',  'Aiko Tanaka'),
+  ('c3d4e5f6-0001-4a00-8000-000000000003', 'tomas', 'tomas@example.com', 'Tomás Ruiz');
+INSERT INTO kiosk_client (id, redirect_uris) VALUES
+  ('kiosk', 'http://127.0.0.1:8117/callback');
+INSERT INTO kiosk_grant (id, client, person, role) VALUES
+  ('g-kiosk-dana', 'kiosk', 'c3d4e5f6-0001-4a00-8000-000000000001', 'manager');
