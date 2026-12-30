@@ -9,7 +9,11 @@ idp:
     people: vantage_oidc_person
     clients: vantage_oidc_client
     grants: vantage_oidc_grant
-  upstreams: [vantage_oidc]         # application.yaml `oidc_providers`
+  upstreams:                        # application.yaml `oidc_providers`
+    # 11: what the upstream's `acr` counts as here (lib/realm.rhai `acr_levels`). Keycloak's
+    # realm says `mfa` after its code; the idp-mock says nothing, so no sign-in through it is
+    # `mfa` (CONCERNS.md C27).
+    - { provider: vantage_oidc, acr_map: { mfa: mfa, pwd: pwd } }
   policy: lib/realm.rhai
   theme: { name: Demo provider }
   # 10: apps that prove who they are with a token from their platform, as a Kubernetes pod does

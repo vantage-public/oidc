@@ -203,3 +203,19 @@ Example: 10 (`start.sh` refuses the other providers; every test skipped there).
 An `idp-mock`'s clients are made up and public, so it answers `client_credentials` and token exchange with `unauthorized_client` ("client_credentials is only for clients that prove themselves", checked with curl). It also takes no `workload_issuers`. Keycloak has token exchange, but it writes no `act`, and it needs a preview feature to take a Kubernetes token as a client's proof. With client secrets instead, the example would lose both of its points: no secrets, and `act` in payroll's log.
 
 Suggestion: let a mock take `workload_issuers` and a short `callers:` list (client, target, `delegate`), so the shape can be tried without the directory tables.
+
+## C26. A Vantage app asks every sign-in for the same thing
+
+Example: 11 (the payouts app is Python, `payouts/app.py`).
+
+An `oidc_providers` entry has one fixed `authorize_params` (`vantage-lib/vantage-spec/src/oidc.rs:56`), sent with every sign-in. So a Vantage app can't sign someone in normally and then ask the provider for `max_age=0` or `acr_values=mfa` before one action. A second entry for the same provider with stronger `authorize_params` isn't allowed either: the server refuses an issuer URL written twice (`vantage-server/crates/server/src/oidc_start.rs:494`, `repeated_issuers`). The session also keeps no `acr` or `auth_time` for an action to check, unless the app's own sign-in action copies them.
+
+Suggestion: a step-up route, such as `GET /login/{provider}?step_up=<level>&return_to=…`, that adds `max_age=0` and `acr_values`, checks `acr` and `auth_time` in the new ID token against the session's `sub`, and puts `session.acr` and `session.auth_time` where an action's `require:` can see them (`require: { acr: mfa, within: 300 }`).
+
+## C27. Behind the idp-mock, no sign-in has an acr
+
+Example: 11 (one test checks the refusal, on `idp` only; `STEP_UP=fresh` there).
+
+`provider/idp/lib/realm.rhai` lists `acr_levels() { ["pwd", "mfa"] }`, and the upstream has an `acr_map` (`provider/idp/api/vantage_oidc.yaml`). But an upstream's `acr` counts only through its `acr_map` (`vantage-lib/vantage-idp/src/upstream.rs:857`), and the idp-mock never sends one: it signs in with `requested_acr`, which is none, because a mock's `acr_levels` are empty and a mock takes no `policy` (`vantage-lib/vantage-spec/src/kinds/api/idp.rs:80`). `acr` is a reserved claim, so a mock identity can't set it either. So with `acr_values=mfa`, or even `pwd`, the provider refuses the sign-in: "the sign-in at the upstream was not strong enough for this application" (`upstream.rs:969`). It is right to refuse, but the discovery document still says `acr_values_supported: ["pwd", "mfa"]`. On `idp` and `idp-mock` the app asks only for a fresh sign-in (`max_age=0`) and judges it by `auth_time`. Only the passkey second factor (needs a WebAuthn harness and a host name, not `127.0.0.1`) would give `mfa` here.
+
+Suggestion: let a mock identity say how it signed in (`acr: mfa`, `amr: [pwd, otp]`), or give the mock's picker a "with a second factor" button that signs in with the requested acr. That would make step-up testable without Keycloak.

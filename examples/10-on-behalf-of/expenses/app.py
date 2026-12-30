@@ -17,6 +17,7 @@ import json
 import os
 import secrets
 import sys
+import time
 from base64 import urlsafe_b64decode, urlsafe_b64encode
 from hashlib import sha256
 from http.cookies import SimpleCookie
@@ -37,6 +38,8 @@ ACCESS = "urn:ietf:params:oauth:token-type:access_token"
 
 provider = httpx.get(f"{ISSUER}/.well-known/openid-configuration", timeout=10).json()
 pending: dict[str, dict] = {}    # state → the sign-in under way
+PENDING_FOR = 600                # seconds a sign-in may take
+LOGIN_COOKIE = "expenses_login"  # binds a sign-in to the browser that started it
 sessions: dict[str, dict] = {}   # cookie → the employee's tokens
 
 
@@ -59,7 +62,24 @@ def on_behalf_of(access_token: str) -> httpx.Response:
         "subject_token_type": ACCESS, "resource": PAYROLL})
 
 
+def forget_stale_sign_ins() -> None:
+    """Sign-ins started more than PENDING_FOR seconds ago can't be finished any more."""
+    now = time.monotonic()
+    for state in [s for s, p in pending.items() if now - p["started"] > PENDING_FOR]:
+        pending.pop(state, None)
+
+
 class Expenses(BaseHTTPRequestHandler):
+    def handle_one_request(self) -> None:
+        self.headers_out: list[tuple[str, str]] = []   # added to whatever the answer is
+        super().handle_one_request()
+
+    def end_headers(self) -> None:
+        for name, value in self.headers_out:
+            self.send_header(name, value)
+        self.headers_out = []
+        super().end_headers()
+
     def do_GET(self) -> None:
         url = urlsplit(self.path)
         if url.path == "/login":
@@ -94,18 +114,34 @@ class Expenses(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ sign-in
 
     def login(self) -> None:
+        """Start a sign-in. The state goes to the provider; a random value bound to it goes
+        to this browser in a cookie, so a code someone else's browser started (login CSRF)
+        is refused at the callback."""
+        forget_stale_sign_ins()
         state, verifier = secrets.token_urlsafe(16), secrets.token_urlsafe(32)
-        pending[state] = {"verifier": verifier, "nonce": secrets.token_urlsafe(16)}
+        browser = secrets.token_urlsafe(32)
+        pending[state] = {"verifier": verifier, "nonce": secrets.token_urlsafe(16),
+                          "browser": browser, "started": time.monotonic()}
         challenge = urlsafe_b64encode(sha256(verifier.encode()).digest()).rstrip(b"=").decode()
         query = urlencode({"response_type": "code", "client_id": CLIENT_ID,
                            "redirect_uri": f"{HERE}/callback", "scope": "openid profile",
                            "state": state, "nonce": pending[state]["nonce"],
                            "code_challenge": challenge, "code_challenge_method": "S256"})
+        self.headers_out.append(("Set-Cookie", f"{LOGIN_COOKIE}={browser}; Path=/callback; "
+                                               f"Max-Age={PENDING_FOR}; HttpOnly; SameSite=Lax"))
         self.redirect(f"{provider['authorization_endpoint']}?{query}")
 
     def callback(self, query: dict) -> None:
+        forget_stale_sign_ins()
+        # Whatever happens, the sign-in is used up: clear this browser's half.
+        self.headers_out.append(("Set-Cookie", f"{LOGIN_COOKIE}=; Path=/callback; Max-Age=0; "
+                                               "HttpOnly; SameSite=Lax"))
         started = pending.pop(query.get("state", [""])[0], None)
-        if not started or "code" not in query:
+        mine = SimpleCookie(self.headers.get("Cookie") or "").get(LOGIN_COOKIE)
+        if not started or not mine or not secrets.compare_digest(mine.value, started["browser"]):
+            return self.page(400, "<p>Not signed in: this sign-in wasn't started in this "
+                                  'browser. <a href="/login">Sign in</a> again.</p>')
+        if "code" not in query:
             return self.page(400, f"<p>Not signed in: {html.escape(str(query.get('error')))}</p>")
         tokens = httpx.post(provider["token_endpoint"], timeout=10, data={
             **proof(), "grant_type": "authorization_code", "code": query["code"][0],
@@ -121,9 +157,9 @@ class Expenses(BaseHTTPRequestHandler):
         cookie = secrets.token_urlsafe(32)
         sessions[cookie] = {"access_token": tokens["access_token"],
                             "name": person.get("name") or person["sub"]}
+        self.headers_out.append(("Set-Cookie", f"expenses={cookie}; Path=/; HttpOnly; SameSite=Lax"))
         self.send_response(303)
         self.send_header("Location", "/")
-        self.send_header("Set-Cookie", f"expenses={cookie}; Path=/; HttpOnly; SameSite=Lax")
         self.end_headers()
 
     def session(self) -> dict | None:

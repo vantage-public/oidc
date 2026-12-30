@@ -163,6 +163,22 @@ def test_an_app_proves_itself_with_its_own_platform_token():
     assert bare.status_code == 400 and bare.json()["error"] == "unauthorized_client"
 
 
+def test_a_sign_in_finishes_only_in_the_browser_that_started_it():
+    # Login CSRF: an attacker signs in as themselves and gets a victim to open the callback.
+    attacker = Browser()
+    page = pages.through(attacker, attacker.get("/login"))
+    if not page.is_redirect:
+        page = pages.fill_in(attacker, page, "omar", REALM)
+    callback = page.headers["location"]
+    assert callback.startswith(f"{EXPENSES}/callback?")
+    victim = Browser()
+    refused = victim.get(callback)
+    assert refused.status_code == 400 and "wasn't started in this browser" in refused.text
+    assert "Sign in" in victim.get("/").text            # the victim isn't signed in as Omar
+    # The code is spent with the state: the attacker can't finish either.
+    assert attacker.get(callback).status_code == 400
+
+
 @pytest.mark.parametrize("amount", [0, 500001])
 def test_payroll_keeps_its_own_limits(amount):
     maya = Browser()
