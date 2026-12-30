@@ -1,0 +1,46 @@
+-- Each realm's people, clients and grants: the provider's directory. The column names are the
+-- ones `kind: idp` expects, so table/*.yaml needs no `columns:` remap. `username` is extra: the
+-- tests find people by it, as in Keycloak. The four realms have the same three tables.
+--
+-- <realm>_person: id is the `sub` apps see (Keycloak's user id).
+-- <realm>_client: id is the client_id; redirect_uris are space-separated, each exactly as the app
+--   sends it; `resource` (RFC 8707) is the app's address, when tokens may be made for it.
+-- <realm>_grant: a person's grant in a client (`person`), or another client's (`caller`): an app
+--   that calls this one, acting for the person when `delegate` is on. `groups` are
+--   space-separated.
+
+CREATE TABLE vantage_oidc_person (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL, name TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT 1,
+  email_verified BOOLEAN NOT NULL DEFAULT 1);
+CREATE TABLE vantage_oidc_client (id TEXT PRIMARY KEY, redirect_uris TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'web',
+  backchannel_logout_uri TEXT, resource TEXT);
+CREATE TABLE vantage_oidc_grant (id TEXT PRIMARY KEY, client TEXT NOT NULL, person TEXT,
+  caller TEXT, role TEXT NOT NULL, groups TEXT, delegate BOOLEAN NOT NULL DEFAULT 0);
+
+CREATE TABLE emea_person (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL, name TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT 1,
+  email_verified BOOLEAN NOT NULL DEFAULT 1);
+CREATE TABLE emea_client (id TEXT PRIMARY KEY, redirect_uris TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'web',
+  backchannel_logout_uri TEXT, resource TEXT);
+CREATE TABLE emea_grant (id TEXT PRIMARY KEY, client TEXT NOT NULL, person TEXT,
+  caller TEXT, role TEXT NOT NULL, groups TEXT, delegate BOOLEAN NOT NULL DEFAULT 0);
+
+CREATE TABLE america_person (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL, name TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT 1,
+  email_verified BOOLEAN NOT NULL DEFAULT 1);
+CREATE TABLE america_client (id TEXT PRIMARY KEY, redirect_uris TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'web',
+  backchannel_logout_uri TEXT, resource TEXT);
+CREATE TABLE america_grant (id TEXT PRIMARY KEY, client TEXT NOT NULL, person TEXT,
+  caller TEXT, role TEXT NOT NULL, groups TEXT, delegate BOOLEAN NOT NULL DEFAULT 0);
+
+CREATE TABLE safe_person (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL, name TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT 1,
+  email_verified BOOLEAN NOT NULL DEFAULT 1);
+CREATE TABLE safe_client (id TEXT PRIMARY KEY, redirect_uris TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'web',
+  backchannel_logout_uri TEXT, resource TEXT);
+CREATE TABLE safe_grant (id TEXT PRIMARY KEY, client TEXT NOT NULL, person TEXT,
+  caller TEXT, role TEXT NOT NULL, groups TEXT, delegate BOOLEAN NOT NULL DEFAULT 0);

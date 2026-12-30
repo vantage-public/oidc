@@ -1,0 +1,7 @@
+# The realm `emea` (../../realm/emea.json), at http://127.0.0.1:8182.
+kind: idp-mock
+idp:
+  theme: { name: EMEA branch }
+  identities:
+    maya: { email: maya@example.com, name: Maya Lind, preferred_username: maya }
+    noor: { email: noor@example.com, name: Noor Visser, preferred_username: noor }

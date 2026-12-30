@@ -1,0 +1,55 @@
+-- The realms of ../../realm/*.json, as rows. What differs:
+-- - No passwords: people sign in at the realm's idp-mock, which finds them by email.
+-- - No client secrets. Every client's redirects are on 127.0.0.1 or localhost, so each is a public
+--   client: it proves itself with PKCE, and "Continue as" stands before its code.
+-- - Groups and roles are per client, in a grant row. A person has one role in a client, never
+--   two and never none: without a row they are a `member` (lib/realm.rhai).
+-- - The redirects are on 127.0.0.1, never groups.localhost: the provider takes only 127.0.0.1,
+--   localhost and [::1] as this machine. A redirect after a logout is one of them too.
+
+-- realm vantage-oidc
+INSERT INTO vantage_oidc_person (id, username, email, name, email_verified) VALUES
+  ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01', 'maya', 'maya@example.com', 'Maya Lind',   1),
+  ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a02', 'omar', 'omar@example.com', 'Omar Haddad', 1),
+  ('6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a03', 'noor', 'noor@example.com', 'Noor Visser', 0);
+
+INSERT INTO vantage_oidc_client (id, redirect_uris, backchannel_logout_uri, resource) VALUES
+  ('sign-in',       'http://localhost:8101/callback http://127.0.0.1:8101/callback', NULL, NULL),
+  ('groups',        'http://127.0.0.1:8102/callback', NULL, NULL),
+  ('roastery',      'http://127.0.0.1:8103/callback', NULL, NULL),
+  ('front-desk',    'http://127.0.0.1:8104/v1/callback http://127.0.0.1:8104/',
+                    'http://127.0.0.1:8104/v1/backchannel-logout', NULL),
+  ('energy-portal', 'http://127.0.0.1:8105/callback', NULL, NULL),
+  -- 06: the members' agent, and the library it gets tokens for (`resource`).
+  ('library-agent', 'http://localhost:8126/callback', NULL, NULL),
+  ('library',       '', NULL, 'http://127.0.0.1:8106/mcp');
+
+INSERT INTO vantage_oidc_grant (id, client, person, caller, role, groups, delegate) VALUES
+  -- 02: Keycloak's groups, as the groups of a grant in `groups`.
+  ('g-groups-maya',   'groups',   '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01', NULL, 'member', '/stage-crew', 0),
+  ('g-groups-omar',   'groups',   '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a02', NULL, 'member', '/box-office', 0),
+  -- 03: the client roles of `roastery`.
+  ('g-roastery-maya', 'roastery', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01', NULL, 'roaster', NULL, 0),
+  ('g-roastery-omar', 'roastery', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a02', NULL, 'buyer',   NULL, 0),
+  -- 06: the agent may ask for tokens for the library, as the person who signs in.
+  ('g-library-agent', 'library',  NULL, 'library-agent', 'agent', NULL, 1);
+
+-- realm emea
+INSERT INTO emea_person (id, username, email, name) VALUES
+  ('b3c0a1d4-7e52-4f0b-8a61-5d2c9e7f1b01', 'maya', 'maya@example.com', 'Maya Lind'),
+  ('b3c0a1d4-7e52-4f0b-8a61-5d2c9e7f1b02', 'noor', 'noor@example.com', 'Noor Visser');
+INSERT INTO emea_client (id, redirect_uris) VALUES
+  ('equipment', 'http://127.0.0.1:8107/callback/emea');
+
+-- realm america
+INSERT INTO america_person (id, username, email, name) VALUES
+  ('e8d2f6b7-1c49-4a3e-9b75-0f4a6c8d2e01', 'omar', 'omar@example.com', 'Omar Haddad');
+INSERT INTO america_client (id, redirect_uris) VALUES
+  ('equipment', 'http://127.0.0.1:8107/callback/america');
+
+-- realm safe. No one-time codes: see the README of 08.
+INSERT INTO safe_person (id, username, email, name) VALUES
+  ('b7c1d9e4-6a25-4f38-8d10-3e5f7a9b1c01', 'maya', 'maya@example.com', 'Maya Lind'),
+  ('b7c1d9e4-6a25-4f38-8d10-3e5f7a9b1c02', 'omar', 'omar@example.com', 'Omar Haddad');
+INSERT INTO safe_client (id, redirect_uris) VALUES
+  ('safe', 'http://127.0.0.1:8108/api/callback http://127.0.0.1:8108/');

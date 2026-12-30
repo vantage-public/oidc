@@ -1,0 +1,10 @@
+# The clients of realm `vantage_oidc`: the apps people sign in to. See ../seeds/schema.sql.
+datasource: directory
+title: Clients (vantage_oidc)
+columns:
+  id: { type: string, flags: [id, title] }
+  redirect_uris: { type: string }
+  active: { type: bool }
+  kind: { type: string }
+  backchannel_logout_uri: { type: string }
+  resource: { type: string }
