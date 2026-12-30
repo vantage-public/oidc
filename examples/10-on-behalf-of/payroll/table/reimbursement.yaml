@@ -1,0 +1,8 @@
+datasource: main
+title: Reimbursement
+columns:
+  id: { type: string, flags: [id] }
+  employee_id: { type: string, references: employee }
+  amount: { type: int }          # cents
+  note: { type: string, flags: [title] }
+  filed_at: { type: string }     # written by the database

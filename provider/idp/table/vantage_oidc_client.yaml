@@ -8,3 +8,5 @@ columns:
   kind: { type: string }
   backchannel_logout_uri: { type: string }
   resource: { type: string }
+  proof_issuer: { type: string }
+  proof_subject: { type: string }

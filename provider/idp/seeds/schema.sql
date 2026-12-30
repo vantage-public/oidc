@@ -5,6 +5,8 @@
 -- <realm>_person: id is the `sub` apps see (Keycloak's user id).
 -- <realm>_client: id is the client_id; redirect_uris are space-separated, each exactly as the app
 --   sends it; `resource` (RFC 8707) is the app's address, when tokens may be made for it.
+--   A client that isn't public proves itself with a workload token: `proof_issuer` names the
+--   API's `workload_issuers:` entry, `proof_subject` the token's `sub` (vantage_oidc only).
 -- <realm>_grant: a person's grant in a client (`person`), or another client's (`caller`): an app
 --   that calls this one, acting for the person when `delegate` is on. `groups` are
 --   space-separated.
@@ -14,7 +16,7 @@ CREATE TABLE vantage_oidc_person (id TEXT PRIMARY KEY, username TEXT NOT NULL UN
   email_verified BOOLEAN NOT NULL DEFAULT 1);
 CREATE TABLE vantage_oidc_client (id TEXT PRIMARY KEY, redirect_uris TEXT NOT NULL,
   active BOOLEAN NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'web',
-  backchannel_logout_uri TEXT, resource TEXT);
+  backchannel_logout_uri TEXT, resource TEXT, proof_issuer TEXT, proof_subject TEXT);
 CREATE TABLE vantage_oidc_grant (id TEXT PRIMARY KEY, client TEXT NOT NULL, person TEXT,
   caller TEXT, role TEXT NOT NULL, groups TEXT, delegate BOOLEAN NOT NULL DEFAULT 0);
 

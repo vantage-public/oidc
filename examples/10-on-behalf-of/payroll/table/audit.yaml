@@ -1,0 +1,11 @@
+# Who did what, and through which app: `act` is the token's `act.sub` (an app acting for
+# `employee_id`), or the app itself when it called as itself. Written only, never shown.
+datasource: main
+title: Audit
+columns:
+  id: { type: string, flags: [id] }
+  action: { type: string, flags: [title] }
+  target: { type: string }
+  employee_id: { type: string }
+  act: { type: string }
+  at: { type: string }           # written by the database
