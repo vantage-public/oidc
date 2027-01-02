@@ -1,0 +1,20 @@
+# The provider's admin desk, at http://127.0.0.1:8313/admin, as Keycloak's admin API is for its
+# realm: the people and their grants. It runs beside the provider, in the same process.
+# A test fixture, served on 127.0.0.1 only: never serve it anywhere else. Whoever holds its
+# token can give anyone any role in the wiki. A deployment leaves this file out (or reads the
+# token from `${secret.*}` and keeps the desk off the internet).
+kind: rest
+path: /admin
+entities:
+  - name: people            # GET /admin/people/{id}
+    observe: person
+    params: { columns: [id, email, name, active] }
+    methods: [list, get]
+    writable: []            # the tests change no one here
+  - name: grants            # GET, PATCH /admin/grants/{id}
+    observe: grant
+    params: { columns: [id, app, person, roles] }
+    methods: [list, get, patch]
+auth:
+  tokens:
+    demo-only-admin-token-never-reuse: { principal: admin }

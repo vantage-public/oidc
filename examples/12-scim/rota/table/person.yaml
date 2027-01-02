@@ -1,9 +1,7 @@
-# Empty at first: `session.sign_up` adds each cook at their first sign-in. `iss` and `sub` name
-# their account at the provider.
+# Empty at first: the rota's `first_sign_in` hook adds each cook at their first sign-in. Which
+# account at the provider is theirs is in auth_method, not here.
 datasource: main
 title: Person
 columns:
-  id: { type: string, flags: [id] }
+  id: { type: string, flags: [id, auto] }
   name: { type: string, flags: [title] }
-  iss: { type: string }
-  sub: { type: string }

@@ -2,7 +2,7 @@
 
 A family keeps a safe. A password alone doesn't open it: it also takes the one-time code on Maya's phone. So the app asks how someone signed in, not only who they are.
 
-The provider's ID token says so in its `amr` claim: `["pwd"]` is a password, `["pwd", "otp"]` a password and a one-time code. `sign_in` keeps the answer on the session, and a rule on the table of what's inside refuses without it.
+The provider's ID token says so in its `amr` claim: `["pwd"]` is a password, `["pwd", "otp"]` a password and a one-time code. The session keeps the answer, and a rule on the table of what's inside refuses without it.
 
 **The phone shows a code, and the provider asks for it**
 
@@ -14,14 +14,13 @@ The provider's ID token says so in its `amr` claim: `["pwd"]` is a password, `["
 
 ## Run it
 
-As in [01](../01-sign-in/README.md). The first line is only needed if Keycloak runs from an earlier checkout:
+As in [01](../01-sign-in/README.md):
 
 ```sh
-docker compose -f ../../provider/compose.yaml down
 ./start.sh
 ```
 
-The app is at http://safe.localhost:8108.
+It imports this example's realm, `keycloak/realm.json`, the first time. The app is at http://localhost:8108.
 
 ## Try it
 
@@ -32,22 +31,28 @@ The accounts are `maya` and `omar`, password `demo`.
 - Take something out. It's gone from the safe for good, until you stop the app and run `./seed.sh`.
 - Press "Lock it", then sign in again with the same code. It's refused: each code works once.
 - Lock it, or press "Try as someone else", and sign in as `omar`. Omar has no phone, so the password is enough to sign in, but the safe stays shut.
-- Still as Omar, open http://safe.localhost:8108/api/contents. The answer is a 403 with no contents: the server decides, not the page.
+- Still as Omar, open http://localhost:8108/api/contents. The answer is a 403 with no contents: the server decides, not the page.
 
 ## How it's built
 
-`action/sign_in.yaml` reads `amr` from the ID token and puts the answer on the session:
+There is no sign-in script. `application.yaml` reads `amr` from the ID token and puts the answer on the session:
 
 ```yaml
-body: |
-  let who = session.check_id_token(args.id_token);
-  let id = session.find_identity(who);
-  if id == () {
-    id = session.sign_up(#{ name: who.name ?? who.preferred_username, iss: who.iss, sub: who.sub });
-  }
-  let code_used = (who.amr ?? []).contains("otp");
-  #{ token: session.create(id, #{ code_used: code_used }) }
+session:
+  table: session
+  identity: person
+  methods: auth_method                     # one row per account: `kind` is the issuer
+  fields:
+    person_id: {}
+    code_used: {}                          # did they enter a one-time code? set at sign-in
+  hook:
+    first_sign_in: |                       # no row for this account yet: a new person
+      #{ create: #{ name: proof.name ?? proof.preferred_username } }
+    sign_in: |                             # `amr` says how: ["pwd"], or ["pwd", "otp"]
+      #{ code_used: (proof.amr ?? []).contains("otp") }
 ```
+
+`proof` is the ID token's claims. The `sign_in` hook runs at every sign-in and its map is laid over the session's fields. A person is made at their first sign-in, with a row in `table/auth_method.yaml` for their account at the provider; with one `oidc_provider:`, the row's `kind` is the provider's issuer.
 
 `table/item.yaml` asks for it:
 
@@ -70,19 +75,10 @@ entities:
 `code_used` is a session field in `application.yaml`, and a column in `table/session.yaml` and `seeds/schema.sql`:
 
 ```yaml
-session:
-  table: session
-  identity: person
-  fields:
-    person_id: {}
-    code_used: {}                          # did they enter a one-time code? set at sign-in
-```
-
-```yaml
 code_used: { type: bool }
 ```
 
-At the provider, Keycloak needs two things before it sends `amr`, both in `provider/realm/safe.json`:
+At the provider, Keycloak needs two things before it sends `amr`, both in `keycloak/realm.json`:
 
 - The "Authentication Method Reference (AMR)" mapper on the client.
 - A reference value on each step of the sign-in flow: `default.reference.value` (`pwd`, `otp`) and `default.reference.maxAge`, how many seconds it counts.
@@ -112,19 +108,65 @@ By default Keycloak refuses to be shown inside another site's page, so nobody ca
 As in [01](../01-sign-in/README.md#before-you-deploy), with these differences:
 
 - The redirect address is `https://<your host>/api/callback`. Register `https://<your host>/` too, as the address to return to after sign-out.
-- Remove the pretend phone: `web/phone.html`, and its frame and the demo hints in `web/index.html`.
+- Remove the pretend phone: `web/phone.html`, and its frame and the demo hints in `web/index.html`. With `idp/`, remove Maya's seeded phone too, `m-maya-otp` in `idp/seeds/auth_method.yaml`.
+- If you deploy `idp/` too, leave out `idp/api/admin.yaml`: it is a test fixture, and its published token lets anyone read everyone's email.
 - Decide how people get their phone set up. Turn Keycloak's required action "Configure OTP" back on, and they can do it themselves, after signing in with the password alone. So whoever has the password first can set up the phone. Have people do it when they get their account, or check who they are first. The code counts from their next sign-in.
 
 ## Provider
 
-`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8108. See the [top README](../../README.md#provider). With both, everyone can sign in, and nobody can open the safe:
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead:
 
-- Vantage's provider has no one-time codes, so no sign-in carries `otp` in `amr`. An `idp-mock` sends `["mock"]`. With `idp`, `amr` comes from the provider it signs people in through, here `["mock"]` too.
-- Its second factor is a passkey, which gives `["hwk", "mfa"]`. That needs a browser that can make a passkey, and an issuer with a host name rather than `127.0.0.1`, so it isn't set up here. With a passkey, the app's check would be `contains("mfa")` instead of `contains("otp")`.
-- `acr` doesn't help yet: an `idp-mock` has no levels, and with `idp` it comes only from a policy, which can't tell whether a code was used.
+```sh
+PROVIDER=idp IDP_SERVER=/path/to/enterprise/vantage-server ./start.sh
+```
 
-So the safe stays shut, the tests that use a code run with Keycloak only, and one test checks that the safe stays shut with the others (CONCERNS.md C8).
+It serves this example's provider, `idp/`, at http://127.0.0.1:8208, and the same tests pass. `idp/api/idp.yaml`:
+
+```yaml
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    safe:
+      client_secret: "${secret.oidc_client}"
+      redirect_uris: [http://127.0.0.1:8108/api/callback, http://localhost:8108/api/callback]
+      post_logout_redirect_uris: [http://127.0.0.1:8108/, http://localhost:8108/]
+  methods:
+    password: { type: password }
+    otp:
+      type: otp
+      hook:
+        setup: |
+          #{ secret: otp::uri(#{ issuer: "Safe", account: person.email }) }
+  hook:
+    sign_in: |
+      let has_otp = table("auth_method")
+        .where("person", person.id).where("kind", "otp")
+        .where("enabled", true).where("subject", "!=", "")
+        .count() > 0;
+      if has_otp && !methods.contains("otp") { require("otp"); }
+```
+
+- A phone is a row in `auth_method` of kind `otp`. Its `secret` is the phone's `otpauth://` URI, the text a QR code carries, sealed by the provider so that only it can read it. The URI says everything about the codes: time-based, 6 digits, every 30 seconds, SHA-1.
+- The `sign_in` hook is where "two-factor on" is decided: whoever has a set-up `otp` row is asked for a code after the password (`require("otp")`), and the ID token's `amr` is then `["pwd", "otp"]`, as at Keycloak. To ask it of everyone, drop `has_otp`; people without a phone then can't sign in at all.
+- Maya's phone is seeded (`m-maya-otp` in `idp/seeds/auth_method.yaml`): the demo key `web/phone.html` uses, sealed with the demo key secret once and pasted in. Omar has a password only.
+- To give someone a phone of their own, add a pending row for them (their `person`, `kind: otp`, no `subject`) and open `http://127.0.0.1:8208/setup/<row id>` signed in at the provider as them. The page shows a fresh URI from the `setup` hook, and asks for its first code. Nobody can add a phone to their own account without such a row.
+- Each code works once. Five wrong codes within 15 minutes lock the person's code entry for 15 minutes, right codes too.
+- `prompt: login` works as at Keycloak: each sign-in asks for the password and the code again.
+- The provider keeps everything in memory and starts from the seeds each time, so a restart forgets used codes and locks.
+
+A person is made at their first sign-in at either provider: after switching providers, run `./seed.sh` with the app stopped.
 
 ## Tests
 
-With the app running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. The provider takes each code once, so after about three runs within 30 seconds they ask you to wait. With another provider, run them with the same `PROVIDER`.
+With the app running, set up as in [01](../01-sign-in/README.md#tests), run `pytest tests`. The provider takes each code once, so after about three runs within 30 seconds they ask you to wait. Run them with the same `PROVIDER` as the app:
+
+```sh
+PROVIDER=keycloak pytest tests    # or PROVIDER=idp
+```
+
+With `idp`, one test (Keycloak's page for adding a phone) is skipped: that provider has no such page.
+
+## Reset
+
+With the app stopped, rebuild the database with `./seed.sh`. To forget changes made in Keycloak (every example's realm), run `docker compose -f ../../provider/compose.yaml down`, then `./seed.sh` again: Keycloak gives its people new ids.

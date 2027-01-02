@@ -8,9 +8,6 @@ import pytest
 
 from browser import PROVIDER, asks_for_a_code, pages, phone_code
 
-NO_CODES = ("Vantage's provider asks for no one-time code: the idp-mock has no second factor, and "
-            "nobody's sign-in carries `otp` in `amr` (CONCERNS.md C8)")
-
 DATABASE = Path(__file__).parent.parent / "data" / "app.db"
 
 
@@ -35,7 +32,6 @@ def letter(running_app):
             db.execute("DELETE FROM item WHERE id = 'i-test'")
 
 
-@pages.runs_on("keycloak", why=NO_CODES)
 def test_a_password_and_a_code_open_the_safe(browser, letter):
     form = browser.enter_password("maya")
     assert asks_for_a_code(form)
@@ -67,20 +63,21 @@ def test_a_password_alone_does_not(browser, letter):
     assert browser.delete("/contents/i-test").status_code == 403 and letter()
 
 
-@pages.runs_on("idp", "idp-mock", why="at Keycloak Maya enters a code")
-def test_at_the_vantage_provider_nobody_opens_the_safe(browser, letter):
-    """Maya has a phone at Keycloak. The Vantage provider asks her for no code, so the safe stays
-    shut for her too: what an app that wants a second factor sees from a provider without one."""
-    assert not asks_for_a_code(browser.enter_password("maya"))
-    assert browser.api("/me").json() == {"name": "Maya Lind", "code_used": False}
-    assert browser.api("/contents").status_code == 403 and letter()
+def test_each_sign_in_asks_again(browser):
+    """`prompt: login`: a session at the provider doesn't skip the password, nor the code."""
+    assert not asks_for_a_code(browser.enter_password("omar"))
+    assert browser.api("/me").status_code == 200
+    again = browser.follow(browser.get("/api/login"))
+    assert PROVIDER.at_sign_in(again), again.url
 
 
-@pages.runs_on("keycloak", why="setting up a phone is Keycloak's page (`kc_action`); " + NO_CODES)
+@pytest.mark.skipif(pages.PROVIDER != "keycloak", reason=(
+    "Keycloak's own page (`kc_action`). The Vantage provider has no page to add a phone on one's "
+    "own: an otp method is a pending row someone else adds, set up at /setup/<id>"))
 def test_a_password_alone_cannot_add_a_phone(browser):
     """Else whoever has Omar's password could set up a phone of their own and open the safe."""
     provider = browser.get("/api/login").headers["location"]
     form = browser.get(f"{provider}&kc_action=CONFIGURE_TOTP")
     page = browser.send_password(form, "omar")
-    assert not str(page.url).startswith(PROVIDER), "no phone to set up, back at the app"
+    assert not PROVIDER.at_provider(page.url), "no phone to set up, back at the app"
     assert browser.api("/me").json()["code_used"] is False

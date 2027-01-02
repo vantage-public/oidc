@@ -8,8 +8,7 @@ entities:
     actions: { take: take }       # POST /equipment/{id}/take
 routes:
   GET /me: me
-actions: [sign_in, me, take]
+actions: [me, take]
 auth:
   session:
-    sign_in: [sign_in]
     login: { providers: [emea, america] }   # /login/emea and /login/america

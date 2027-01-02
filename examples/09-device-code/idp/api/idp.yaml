@@ -1,0 +1,25 @@
+# The example's own identity provider, at http://127.0.0.1:8209 (ISSUER, set by ../start.sh).
+# People sign in here with a password, on their phone, to approve a printer's code.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    label-printer:                          # printer.py: no secret, no redirect
+      grant_types: [device_code, refresh_token]   # refresh_token: it may ask for offline_access
+      audience: [floor]                     # its access tokens are for the floor
+    device-desk:                            # desk.py: a code each time, nothing kept
+      grant_types: [device_code]
+      audience: [desk]
+  methods:
+    password: { type: password }
+    # An approved printer is a row of kind `device`, added when it first gets a refresh token:
+    # `subject` its offline session, `secret` the hash of its current refresh token, `app`
+    # label-printer. Deleting the row (the desk's "forget") signs the printer out.
+    device:
+      type: device
+      hook:
+        setup: |                  # a new printer: signed in for 30 days
+          #{ expires_at: now() + duration("30d") }
+        use: |                    # at each refresh: 30 days more, never past a year
+          #{ expires_at: min(now() + duration("30d"), method.created_at + duration("365d")) }
+  theme: { name: Warehouse sign-in }

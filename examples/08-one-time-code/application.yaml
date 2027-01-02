@@ -7,6 +7,12 @@ oidc_provider:
 session:
   table: session
   identity: person
+  methods: auth_method                     # one row per account: `kind` is the issuer
   fields:
     person_id: {}
     code_used: {}                          # did they enter a one-time code? set at sign-in
+  hook:
+    first_sign_in: |                       # no row for this account yet: a new person
+      #{ create: #{ name: proof.name ?? proof.preferred_username } }
+    sign_in: |                             # `amr` says how: ["pwd"], or ["pwd", "otp"]
+      #{ code_used: (proof.amr ?? []).contains("otp") }

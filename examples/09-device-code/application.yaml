@@ -1,6 +1,11 @@
 # No page and no `oidc_provider:`: the label printer signs its picker in, and brings the token.
+# The token's account finds the picker by their row in auth_method.
 session:
   identity: picker
+  methods: auth_method
   fields:
-    picker_id: {}
-    picker_name: {}   # what the labels say
+    picker_id: { from: person.id }
+    picker_name: { from: person.name }   # what the labels say
+  hook:
+    first_sign_in: |                     # an account with no row: not a picker here
+      #{ refuse: "You aren't on the pickers list yet. Ask your supervisor to add you." }

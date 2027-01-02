@@ -1,0 +1,23 @@
+# The example's own identity provider, at http://127.0.0.1:8213 (ISSUER, set by ../start.sh). An
+# app with `saml:` is a SAML service provider, and switches SAML on at /saml (metadata at
+# /saml/metadata). People sign in here with a password, as at Keycloak.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method, grants: grant }
+  apps:
+    wiki:
+      saml:
+        entity_id: http://127.0.0.1:8113/saml/metadata
+        acs_url: http://127.0.0.1:8113/saml/acs
+    handbook:
+      saml:
+        entity_id: http://127.0.0.1:8413/saml/metadata
+        acs_url: http://127.0.0.1:8413/saml/acs
+  methods:
+    password: { type: password }
+  hook:
+    # The assertion's attributes (an ID token's claims, for an OIDC app): the person's email and
+    # name, and the roles of their grant row for this app.
+    claims: |
+      #{ email: person.email, name: person.name, roles: grant.roles }
+  theme: { name: Demo provider }

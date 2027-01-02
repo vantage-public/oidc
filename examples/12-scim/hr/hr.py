@@ -9,7 +9,7 @@ SCIM `externalId`.
 
 It proves who it is with its platform's token (workload/issuer.py writes it to
 data/tokens/hr): `client_credentials` for `resource={issuer}/scim/v2`. No secret. ISSUER names
-the provider."""
+the provider (http://127.0.0.1:8212)."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from pathlib import Path
 
 import httpx
 
-ISSUER = os.environ.get("ISSUER", "http://127.0.0.1:8191")
+ISSUER = os.environ.get("ISSUER", "http://127.0.0.1:8212")
 SCIM = f"{ISSUER}/scim/v2"
 HERE = Path(__file__).parent
 TOKEN_FILE = Path(os.environ.get("HR_TOKEN", HERE.parent / "data" / "tokens" / "hr"))
@@ -29,7 +29,7 @@ STAFF = json.loads((HERE / "staff.json").read_text())
 USER = "urn:ietf:params:scim:schemas:core:2.0:User"
 PATCH = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
 JWT_BEARER = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
-TEAMS = ["Kitchen"]                 # the groups the provider knows (`scim.groups`)
+TEAMS = ["Kitchen"]                 # HR's teams: group names at the provider
 
 
 def scim() -> httpx.Client:
@@ -64,9 +64,13 @@ def patch(api: httpx.Client, path: str, *operations: dict) -> dict:
 
 
 def join(api: httpx.Client, user: str, team: str | None) -> None:
-    """In `team` and no other (None: in none)."""
+    """In `team` and no other (None: in none). A group is the people SCIM sees whose `groups`
+    list has its name: one nobody HR made is in yet isn't there (404), and adding a member to
+    it makes it."""
     for group in TEAMS:
-        members = {m["value"] for m in checked(api.get(f"/Groups/{group}")).get("members", [])}
+        found = api.get(f"/Groups/{group}")
+        members = set() if found.status_code == 404 else \
+            {m["value"] for m in checked(found).get("members", [])}
         if group == team and user not in members:
             patch(api, f"/Groups/{group}", {"op": "add", "path": "members", "value": [{"value": user}]})
         elif group != team and user in members:
@@ -91,11 +95,8 @@ def fire(api: httpx.Client, who: str) -> str:
     user = find(api, STAFF[who]["employee"])
     if user is None:
         return f"{who} was never hired"
+    # The provider ends every session of theirs before it answers, and tells the apps.
     patch(api, f"/Users/{user['id']}", {"op": "replace", "value": {"active": False}})
-    # Check it with a new token. The provider sends the apps their back-channel logouts at its
-    # next token request, not at the SCIM change (CONCERNS.md C28): this is that request.
-    with scim() as again:
-        assert find(again, STAFF[who]["employee"])["active"] is False
     return f"fired {who}: switched off, every session ended"
 
 

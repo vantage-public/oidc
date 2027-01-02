@@ -23,7 +23,7 @@
 <small id="seconds"></small>
 <script type="module">
   // Stands in for the authenticator app on Maya's phone: the usual sum (RFC 6238) over the time and
-  // a key only the phone and the provider have. The demo's key is in provider/realm/safe.json.
+  // a key only the phone and the provider have. The demo's key is in keycloak/realm.json and idp/seeds/auth_method.yaml.
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("demo-only-phone-key"),
     { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
 

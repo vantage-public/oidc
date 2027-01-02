@@ -1,0 +1,18 @@
+# EMEA's identity provider, at http://127.0.0.1:8207 (EMEA_ISSUER, set by ../start.sh). People
+# sign in here with a password, as at Keycloak. Everyone it knows may sign in to `equipment`.
+kind: idp
+idp:
+  # Two providers in one project: each writes its issuer and key secret out, or both would get
+  # the defaults (${profile.issuer}, ${secret.idp_keys}), and each has tables of its own.
+  issuer: "${profile.emea_issuer}"
+  keys_secret: "${secret.emea_keys}"
+  tables: { people: emea_person, methods: emea_auth_method }
+  apps:
+    equipment:
+      client_secret: "${secret.emea_client}"           # SECRET_EMEA_CLIENT, the app's too
+      redirect_uris:
+        - http://127.0.0.1:8107/callback/emea
+        - http://localhost:8107/callback/emea
+  methods:
+    password: { type: password }
+  theme: { name: EMEA branch }

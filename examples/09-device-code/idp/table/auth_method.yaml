@@ -1,0 +1,21 @@
+# How each person signs in: a `password` row each, and a `device` row for each printer they
+# approved. A password row's `subject` is what they type as their login (here the username, as
+# at Keycloak; matched lower-cased), its `secret` the Argon2id hash of the password.
+datasource: memory
+title: Sign-in method
+columns:
+  id: { type: string, flags: [id, auto] }
+  person: { type: string, references: person }
+  kind: { type: string }
+  subject: { type: string }
+  secret: { type: string }       # no flag here: the provider flags it `secret` (a memory datasource can't)
+  enabled: { type: bool }
+  expires_at: { type: int }
+  last_used_at: { type: int }
+  created_at: { type: int }
+  app: { type: string }          # a device row works only for this app: label-printer
+invariants:
+  person:     # the desk: printers only, never passwords; a supervisor's all, anyone else's own
+    script: |
+      table.where("kind", "device");
+      if !session.supervisor { table.where("person", session.person_id); }

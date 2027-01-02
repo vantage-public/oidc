@@ -1,0 +1,20 @@
+# POST /api/payouts/{id}/approve. A payout over 10,000 asks for a fresh sign-in with a second
+# factor first, and that sign-in approves this payout, as it is now, once.
+kind: script
+label: Approve
+table: payout
+step_up:
+  when: row.amount > 10000         # default: every run
+  acr: mfa                         # sent as acr_values; the new ID token's acr must be it
+  details: |                       # sent as RFC 9396 authorization_details; must still hold
+    #{ type: "payout", payee: row.payee, amount: row.amount, currency: "EUR" }
+body: |
+  if row.approved_at != () { fail("This payout is approved already."); }
+  let acr = if step_up == () { "pwd" } else { step_up.acr };
+  table("payout").patch(row.id, #{ approved_by: session.person_id, approved_at: now(), approved_acr: acr });
+  #{ approved_by: session.person_id, approved_acr: acr }
+
+# Approving on the phone instead (CIBA), not yet available: the same step_up with
+#   via: phone
+# makes the app's server ask the provider to reach the person's phone, show "Approve on your
+# phone", and wait for the answer. See the README.

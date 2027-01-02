@@ -1,26 +1,38 @@
-"""A browser as far as the kiosk needs one (see provider/pages.py), and what its page script
-does with a phone's passkeys (tests/authenticator.py)."""
+"""A browser as far as the kiosk needs one (the provider's pages: see provider/pages.py), and what
+the provider's page script does with a phone's passkeys (tests/authenticator.py)."""
 
 from __future__ import annotations
 
 import re
+import secrets
 import sys
+from base64 import urlsafe_b64encode
+from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urljoin
 
 import httpx
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "provider"))
+EXAMPLE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(EXAMPLE.parents[1] / "provider"))
 import pages  # noqa: E402
 from authenticator import Phone  # noqa: E402
 
-KIOSK = "http://127.0.0.1:8117"
-REALM = "kiosk"
-ISSUER = pages.issuer(REALM)
+KIOSK = "http://127.0.0.1:8114"
+DESK = "http://127.0.0.1:8414/desk"
+# Passkeys need a host name: the provider is on `localhost` (start.sh's IDP_ISSUER).
+PROVIDER = pages.Provider(EXAMPLE, 14, host="localhost")
+ISSUER = PROVIDER.issuer
 
 
 def phone() -> Phone:
     return Phone(ISSUER)
+
+
+def data(page: str, name: str) -> str:
+    """A `data-<name>` of the page's passkey button."""
+    [found] = re.findall(rf'data-{name}="([^"]+)"', page)
+    return found.replace("&amp;", "&")
 
 
 class Browser:
@@ -46,25 +58,25 @@ class Browser:
 
     # ------------------------------------------------------------ at the kiosk
 
-    def picker(self) -> httpx.Response:
-        """The kiosk's Clock in, up to the provider's "Choose how to sign in"."""
-        page = self.follow(self.get("/clock-in"))
-        assert pages.at_provider(page.url, REALM) and 'id="pk"' in page.text, page.text[:300]
+    def picker(self, path: str = "/clock-in") -> httpx.Response:
+        """The kiosk's Clock in (or the manager page), up to the provider's sign-in page."""
+        page = self.follow(self.get(path))
+        assert PROVIDER.at_provider(page.url) and 'id="pk"' in page.text, page.text[:300]
         return page
 
     def passkey(self, page: httpx.Response, held: Phone) -> httpx.Response:
-        """Press "Sign in with a passkey" on the picker and let the phone answer. The provider's
-        refusal (JSON) is the answer; else its `location`, followed back to the kiosk."""
-        [pending] = re.findall(r'data-pending="([^"]+)"', page.text)
-        begun = self.script("/passkey/begin", {"pending": pending})
+        """Press "Sign in with a passkey" on the sign-in page and let the phone answer. The
+        provider's refusal (JSON) is the answer; else its `location`, followed back to the
+        kiosk."""
+        begun = self.script(data(page.text, "begin"), {"pending": data(page.text, "pending")})
         if begun.is_error:
             return begun
         self.options = begun.json()["publicKey"]
-        done = self.script("/passkey/finish", {"credential": held.get(self.options)})
+        done = self.script(data(page.text, "finish"), {"credential": held.get(self.options)})
         if done.is_error:
             return done
         answer = self.get(urljoin(ISSUER, done.json()["location"]))
-        return self.follow(pages.through(self, answer))
+        return self.follow(PROVIDER.through(self, answer))
 
     def clock_in(self, held: Phone) -> httpx.Response:
         return self.passkey(self.picker(), held)
@@ -76,16 +88,15 @@ class Browser:
         stranger.create({"rp": {"id": "localhost"}, "user": {"id": "c3RyYW5nZXI"}, "challenge": ""})
         return self.clock_in(stranger).status_code == 429
 
-    def clock_in_upstream(self, username: str) -> httpx.Response:
-        """Clock in the other way the picker offers: the upstream sign-in, no passkey."""
-        page = pages.through(self, self.get("/clock-in"))
-        return self.follow(pages.fill_in(self, page, username, REALM))
+    def clock_in_with_password(self, username: str) -> httpx.Response:
+        """Clock in the other way the provider's page offers: a login and password."""
+        return self.follow(PROVIDER.fill_in(self, self.picker(), username))
 
     def manager_sign_in(self, username: str = "dana") -> httpx.Response:
-        page = pages.through(self, self.get("/manager"))
-        if not page.is_redirect:
-            page = pages.fill_in(self, page, username, REALM)
-        return self.follow(page)
+        return self.follow(PROVIDER.fill_in(self, self.picker("/manager"), username))
+
+    def manager_sign_in_with_passkey(self, held: Phone) -> httpx.Response:
+        return self.passkey(self.picker("/manager"), held)
 
     def staff(self) -> dict:
         """The manager's page as JSON: the staff with their passkeys, and who clocked in."""
@@ -101,15 +112,40 @@ class Browser:
     def remove_passkeys(self, username: str) -> httpx.Response:
         return self.post("/manager/remove", data={"username": username}, headers={"Origin": KIOSK})
 
+    def desk_token(self, held: Phone) -> str:
+        """An access token for the night desk, as the kiosk gets one at its manager page, but
+        kept here: the kiosk would turn anyone but the manager away before using it."""
+        verifier = secrets.token_urlsafe(32)
+        challenge = urlsafe_b64encode(sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        redirect = f"{KIOSK}/callback"
+        page = self.get(PROVIDER.endpoints["authorization_endpoint"], params={
+            "response_type": "code", "client_id": "kiosk", "redirect_uri": redirect,
+            "scope": "openid", "state": "s", "nonce": "n", "code_challenge": challenge,
+            "code_challenge_method": "S256"})
+        page = PROVIDER.through(self, page)
+        begun = self.script(data(page.text, "begin"), {"pending": data(page.text, "pending")})
+        done = self.script(data(page.text, "finish"),
+                           {"credential": held.get(begun.json()["publicKey"])})
+        where = urljoin(ISSUER, done.json()["location"])
+        if not where.startswith(redirect):
+            back = PROVIDER.through(self, self.get(where), stop_at=redirect)
+            where = urljoin(ISSUER, back.headers["location"])
+        code = httpx.URL(where).params["code"]
+        return httpx.post(PROVIDER.endpoints["token_endpoint"], data={
+            "grant_type": "authorization_code", "code": code, "client_id": "kiosk",
+            "client_secret": "demo-only-kiosk-client-secret-never-reuse",
+            "redirect_uri": redirect, "code_verifier": verifier,
+        }).raise_for_status().json()["access_token"]
+
     # ------------------------------------------------------------ the enrolment link
 
-    def enrol(self, link: str, held: Phone, name: str = "My phone") -> httpx.Response:
+    def enrol(self, link: str, held: Phone) -> httpx.Response:
         """Open the manager's link, and let the phone make a passkey on it."""
         page = self.get(link)
         if page.is_error:
             return page
-        begun = self.script(f"{link}/begin", {})
+        begun = self.script(data(page.text, "begin"), {})
         if begun.is_error:
             return begun
-        return self.script("/passkeys/register/finish",
-                           {"credential": held.create(begun.json()["publicKey"]), "name": name})
+        return self.script(data(page.text, "finish"),
+                           {"credential": held.create(begun.json()["publicKey"]), "name": ""})

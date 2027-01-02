@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payouts</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f4f5f2, #161815);
+    --card: light-dark(#ffffff, #1f221e);
+    --text: light-dark(#1d211b, #e9ece5);
+    --quiet: light-dark(#667061, #9aa394);
+    --line: light-dark(#e2e5dd, #31352f);
+    --accent: light-dark(#2c6a4b, #7cc49c);
+    --on-accent: light-dark(#ffffff, #12201a);
+    --tint: light-dark(#e5f0e9, #24362c);
+    --warn: light-dark(#8a4b00, #f0b46a);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0 1.25rem; background: var(--page); color: var(--text);
+         font: 16px/1.5 system-ui, sans-serif; }
+  header, main { max-width: 52rem; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 1rem; padding: 1.5rem 0; }
+  h1 { margin: 0 auto 0 0; font-size: 1.25rem; letter-spacing: -.01em; }
+  h2 { margin: 0 0 .5rem; font-size: 1.4rem; letter-spacing: -.01em; }
+  p { margin: 0 0 1.5rem; color: var(--quiet); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .welcome { padding: 3.5rem 2rem; text-align: center; }
+  button, .button { display: inline-block; padding: .4rem .9rem; border: 1px solid var(--line);
+                    border-radius: 8px; background: var(--card); color: var(--text);
+                    font: inherit; text-decoration: none; cursor: pointer; }
+  .button, td button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  :is(button, .button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: .8rem 1.25rem; text-align: left; }
+  th { color: var(--quiet); font-size: .85rem; font-weight: 500; }
+  td.amount, th.amount { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr { border-top: 1px solid var(--line); }
+  .done { padding: .15rem .6rem; border-radius: 99px; background: var(--tint); color: var(--accent); }
+  .big { color: var(--warn); font-size: .85rem; }
+  #message { margin: 1rem 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Payouts</h1>
+  <span id="name" hidden></span>
+  <form id="sign-out" method="post" action="/api/logout" hidden><button>Sign out</button></form>
+</header>
+<main>
+  <section id="signed-out" class="card welcome" hidden>
+    <h2>Payouts waiting for finance</h2>
+    <p>Sign in to approve them. One over €10,000 asks you to sign in again, with the code on your phone.</p>
+    <a class="button" href="/api/login?return_to=/">Sign in</a>
+  </section>
+  <p id="message" role="status" hidden></p>
+  <section id="signed-in" class="card" hidden>
+    <table>
+      <thead><tr><th>Payee</th><th class="amount">Amount</th><th>Approved</th></tr></thead>
+      <tbody id="payouts"></tbody>
+    </table>
+  </section>
+  <p id="problem" role="alert" hidden>The app didn't answer as expected. Reload the page to try again.</p>
+</main>
+<script type="module">
+  const show = (...ids) => ids.forEach((id) => { document.getElementById(id).hidden = false; });
+  const say = (text) => { const m = document.getElementById("message"); m.textContent = text; m.hidden = false; };
+  const euros = new Intl.NumberFormat("en", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  const read = async (path) => {
+    const answer = await fetch(path);   // the session cookie goes along by itself
+    if (answer.status === 401) return null;
+    if (answer.status === 403) { say((await answer.json()).detail); return null; }
+    if (!answer.ok) throw new Error(`${path}: ${answer.status}`);
+    return answer.json();
+  };
+
+  // Approve. A big payout is refused with step_up_needed and an address: sign in again there,
+  // come back here, and run the same approval again. That sign-in approves that payout once.
+  const approve = async (id) => {
+    const answer = await fetch(`/api/payouts/${id}/approve`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    if (answer.ok) return true;
+    const problem = await answer.json();
+    if (problem.type === "step_up_needed" && sessionStorage.getItem("approving") !== id) {
+      sessionStorage.setItem("approving", id);
+      location.href = `${problem.sign_in}?return_to=/`;
+      return false;
+    }
+    sessionStorage.removeItem("approving");
+    say(problem.detail);
+    return false;
+  };
+
+  try {
+    const me = await read("/api/me");
+    if (!me) { show("signed-out"); }
+    else {
+      document.getElementById("name").textContent = me.name;
+      show("name", "sign-out");
+      const waiting = sessionStorage.getItem("approving");
+      if (waiting && await approve(waiting)) say("Approved.");
+      sessionStorage.removeItem("approving");
+      const payouts = await read("/api/payouts");
+      for (const payout of payouts?.data ?? []) {
+        const row = document.getElementById("payouts").insertRow();
+        row.insertCell().textContent = payout.payee;
+        const amount = row.insertCell();
+        amount.className = "amount";
+        amount.textContent = euros.format(payout.amount);
+        const state = row.insertCell();
+        if (payout.approved_at) {
+          const done = document.createElement("span");
+          done.className = "done";
+          done.textContent = payout.approved_acr === "mfa" ? "Approved, with the code" : "Approved";
+          state.append(done);
+        } else {
+          const button = document.createElement("button");
+          button.textContent = "Approve";
+          button.onclick = async () => { if (await approve(payout.id)) location.reload(); };
+          state.append(button);
+          if (payout.amount > 10000) {
+            const big = document.createElement("span");
+            big.className = "big";
+            big.textContent = " asks for the code";
+            state.append(big);
+          }
+        }
+      }
+      if (payouts) show("signed-in");
+    }
+  } catch (error) {
+    console.error(error);
+    show("problem");
+  }
+</script>
+</body>
+</html>

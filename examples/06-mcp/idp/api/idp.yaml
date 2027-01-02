@@ -1,0 +1,32 @@
+# The example's own identity provider, at http://127.0.0.1:8206 (ISSUER, set by ../start.sh).
+# People sign in here with a password, as at Keycloak.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    # The member's agent (Claude Code, say). It runs on the member's computer, so it has no
+    # secret: a public app, which must use PKCE.
+    library-agent:
+      redirect_uris:
+        - http://localhost:8126/callback
+        - http://127.0.0.1:8126/callback
+      audience: [http://127.0.0.1:8106/mcp]   # the `resource` it may ask for, and then its `aud`
+      lifetimes: { access: 120 }
+    # Another app of the same provider, with no audience: the tests check that it gets no
+    # token for the library. Public too, with nothing behind its address.
+    reading-list:
+      redirect_uris: [http://127.0.0.1:8127/callback]
+  methods:
+    password: { type: password }
+  hook:
+    # With an `allow` hook, the hook decides resources too: its first line keeps the default
+    # rule, that a resource must be in the app's `audience`. `resource` is the app's own id when
+    # none was asked for. Then the question before the agent gets in, asked on every sign-in
+    # (`authorization_code`) only: a refresh can't ask it, and would be refused.
+    allow: |
+      if resource != app.id && !app.audience.contains(resource) { return false; }
+      if app.id == "library-agent" && grant == "authorization_code" {
+        return confirm("See and renew your library loans");
+      }
+      true
+  theme: { name: Demo provider }

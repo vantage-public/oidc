@@ -1,5 +1,6 @@
-"""A browser as far as signing in to the two SAML services needs one (see provider/pages.py):
-redirects one at a time, the provider's pages, and the form it posts the Response with."""
+"""A browser as far as signing in to the two SAML services needs one: redirects one at a time,
+the provider's pages (Keycloak's form, or the Vantage provider's: see provider/pages.py), and the
+form it posts the Response with."""
 
 from __future__ import annotations
 
@@ -9,12 +10,13 @@ from urllib.parse import urljoin
 
 import httpx
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "provider"))
+EXAMPLE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(EXAMPLE.parents[1] / "provider"))
 import pages  # noqa: E402
 
-WIKI = "http://127.0.0.1:8115"
-HANDBOOK = "http://127.0.0.1:8116"
-REALM = "vantage-oidc"
+WIKI = "http://127.0.0.1:8113"
+HANDBOOK = "http://127.0.0.1:8413"
+PROVIDER = pages.Provider(EXAMPLE, 13)
 
 
 class Browser:
@@ -49,14 +51,14 @@ class Browser:
         if binding == "post":
             [(action, fields)] = pages.forms(answer.text)
             answer = self.post(action, data=fields)
-        return pages.through(self, answer)
+        return PROVIDER.through(self, answer)
 
     def response_for(self, service: str, username: str, binding: str = "redirect") -> tuple[str, dict]:
         """Sign in at the provider for `service`: where its page posts, and what (SAMLResponse,
         RelayState). Nothing is posted yet."""
         page = self.to_provider(service, binding)
-        if pages.at_sign_in(page, REALM):
-            page = pages.through(self, pages.fill_in(self, page, username, REALM))
+        if PROVIDER.at_sign_in(page):
+            page = PROVIDER.through(self, PROVIDER.fill_in(self, page, username))
         page = self.follow(page)
         found = [(a, f) for a, f in pages.forms(page.text) if "SAMLResponse" in f]
         assert found, f"no Response to post at {page.url}: {page.text[:300]}"

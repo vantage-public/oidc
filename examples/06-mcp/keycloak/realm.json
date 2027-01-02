@@ -1,0 +1,91 @@
+{
+  "realm": "06-mcp",
+  "displayName": "Demo provider",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "library-agent",
+      "name": "Library agent",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "consentRequired": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8126/callback",
+        "http://127.0.0.1:8126/callback"
+      ],
+      "webOrigins": [],
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic"],
+      "optionalClientScopes": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "access.token.lifespan": "120",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "See and renew your library loans"
+      },
+      "protocolMappers": [
+        {
+          "name": "library",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://127.0.0.1:8106/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "reading-list",
+      "name": "06 Another app",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://127.0.0.1:8127/callback"],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ],
+  "users": [
+    {
+      "id": "6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d0601",
+      "username": "maya",
+      "email": "maya@example.com",
+      "emailVerified": true,
+      "firstName": "Maya",
+      "lastName": "Lind",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    },
+    {
+      "id": "6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d0602",
+      "username": "omar",
+      "email": "omar@example.com",
+      "emailVerified": true,
+      "firstName": "Omar",
+      "lastName": "Haddad",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    },
+    {
+      "id": "6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d0603",
+      "username": "noor",
+      "email": "noor@example.com",
+      "emailVerified": true,
+      "firstName": "Noor",
+      "lastName": "Visser",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    }
+  ]
+}

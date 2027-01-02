@@ -1,0 +1,12 @@
+# The people the provider knows. Their `id` is the `sub` apps see. `on_payroll` says whether an
+# app may ask payroll for them (api/idp.yaml, hook `allow`): Noor is a contractor.
+datasource: memory
+title: Person
+columns:
+  id: { type: string, flags: [id] }
+  email: { type: string }
+  name: { type: string, flags: [title] }
+  active: { type: bool }
+  email_verified: { type: bool }
+  preferred_username: { type: string }
+  on_payroll: { type: bool }

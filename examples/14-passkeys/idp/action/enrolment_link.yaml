@@ -1,0 +1,13 @@
+# POST /desk/enrolment_link: a one-time link on which `person` makes a passkey. It is a pending
+# passkey row whose `secret` is the link's code (stored as its hash) and whose `expires_at` is the
+# link's life. The table's rule decides who may make one: the manager for anyone, anyone else
+# only for themselves.
+kind: script
+params: { person: { type: string } }
+body: |
+  let who = table("person").get(args.person);
+  if who == () { fail("There is nobody with that id."); }
+  let code = random::token(24);
+  let id = table("auth_method").insert(#{ person: args.person, kind: "passkey", secret: code,
+    enabled: true, created_at: now().unix, expires_at: (now() + duration("24h")).unix });
+  #{ name: who.name, link: `/setup/${id}?code=${code}` }   // the kiosk puts the issuer in front

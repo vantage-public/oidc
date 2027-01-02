@@ -1,0 +1,12 @@
+# The mail the provider would send: one row per invite. A mailer would take each row and send
+#   <issuer>/setup?code=<code>&return_to=<issuer>/setup/<setup>
+# to `to`. Here the tests read it at the admin desk instead.
+datasource: memory
+title: Mail
+columns:
+  id: { type: string, flags: [id, auto] }
+  to: { type: string }
+  person: { type: string, references: person }
+  code: { type: string }         # the invite's code: whoever has the mail may use it, once
+  setup: { type: string }        # the pending password row the invite leads to
+  created_at: { type: int }

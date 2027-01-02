@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from browser import APP, REALM, Browser, Socket, asks_for, pages
+from browser import APP, PROVIDER, Browser, Socket, asks_for, pages, signed_in_at_provider
 from conftest import end_at_provider
 
 DATABASE = Path(__file__).parent.parent / "data" / "app.db"
@@ -26,9 +26,10 @@ def database():
 
 @pytest.fixture(autouse=True)
 def as_found(running_app):
-    """Remove the sessions a test opened, and the people it signed in for the first time."""
+    """Remove the sessions a test opened, and the people (and their method rows) it signed in
+    for the first time."""
     with database() as db:
-        found = {table: ids(db, table) for table in ("session", "person")}
+        found = {table: ids(db, table) for table in ("session", "auth_method", "person")}
     yield
     with database() as db, db:
         for table, before in found.items():
@@ -90,8 +91,8 @@ def test_another_doctor_signs_in_after_one_who_walked_away(browser):
     else:
         # `prompt: login`: the provider asks who signs in each time, even with Maya's session
         # still there. It ends hers when Omar's begins.
-        assert pages.signed_in_at_provider(browser.http.cookies, "vantage-oidc")
-        assert pages.at_sign_in(form)
+        assert signed_in_at_provider(browser)
+        assert PROVIDER.at_sign_in(form)
     browser.follow(browser.fill_in(form, "omar"))
     assert browser.open_page().run("my_visit")["name"] == "Omar Haddad"
 
@@ -102,12 +103,12 @@ def test_signing_out_here_signs_out_at_the_provider(browser):
     assert str(browser.follow(browser.sign_out()).url).startswith(f"{APP}/?")
     assert page.closed_with() == SIGNED_OUT
     if pages.PROVIDER != "keycloak":
-        assert not pages.signed_in_at_provider(browser.http.cookies, "vantage-oidc")
+        assert not signed_in_at_provider(browser)
     form = browser.follow(browser.get("/v1/login"))
     if pages.PROVIDER == "keycloak":
         assert asks_for(form) == {"username", "password"}, "nobody is signed in there"
     else:
-        assert pages.at_sign_in(form), "nobody is signed in there"
+        assert PROVIDER.at_sign_in(form), "nobody is signed in there"
 
 
 def test_signing_in_at_another_console_closes_the_first(browser):
@@ -121,15 +122,12 @@ def test_signing_in_at_another_console_closes_the_first(browser):
     assert other.run("my_visit")
 
 
-@pages.runs_on("keycloak", "idp",
-               why="an idp-mock sends no back-channel logout: its clients have no "
-                   "backchannel_logout_uri (CONCERNS.md C11)")
 def test_a_sign_out_at_the_provider_closes_the_open_page(browser):
     someone_else = Browser()
     browser.sign_in("maya")
     someone_else.sign_in("omar")
     page, other = browser.open_page(), someone_else.open_page()
-    end_at_provider(stored(browser, "sid"), stored(browser, "id_token"))
+    end_at_provider("maya", stored(browser, "sid"))
     assert page.closed_with() == SIGNED_OUT
     assert not browser.open_page().signed_in()
     assert other.run("my_visit")
@@ -142,7 +140,7 @@ def test_a_forged_logout_token_ends_nothing(browser):
     header, _, signature = id_token.split(".")
     now = int(datetime.now(timezone.utc).timestamp())
     claims = {
-        "iss": REALM, "aud": "front-desk", "sid": stored(browser, "sid"),
+        "iss": PROVIDER.issuer, "aud": "front-desk", "sid": stored(browser, "sid"),
         "iat": now, "exp": now + 60, "jti": "forged",
         "events": {"http://schemas.openid.net/event/backchannel-logout": {}},
     }

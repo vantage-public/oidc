@@ -1,0 +1,14 @@
+# How each person signs in: one row per account at the provider, made at their first sign-in.
+# From then on `subject` (the account's issuer and `sub`) finds the person.
+datasource: main
+title: Sign-in method
+columns:
+  id: { type: string, flags: [id, auto] }
+  person: { type: string, references: person }
+  kind: { type: string }                    # the provider's issuer URL (one oidc_provider)
+  subject: { type: string }                 # <iss>|<sub>
+  secret: { type: string, flags: [secret] } # never leaves; unused with a provider
+  enabled: { type: bool }
+  expires_at: { type: int }
+  last_used_at: { type: int }
+  created_at: { type: int }

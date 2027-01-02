@@ -1,0 +1,11 @@
+# The people the provider knows. Their `id` never reaches a service: each sees a NameID of its
+# own, made from the person, the service and a salt.
+datasource: memory
+title: Person
+columns:
+  id: { type: string, flags: [id] }
+  email: { type: string }
+  name: { type: string, flags: [title] }
+  active: { type: bool }
+  email_verified: { type: bool }
+  preferred_username: { type: string }

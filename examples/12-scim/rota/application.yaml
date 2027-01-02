@@ -1,12 +1,21 @@
 oidc_provider:
-  issuer: "${profile.issuer}"   # ISSUER in ../start.sh
+  issuer: "${profile.issuer}"              # ISSUER in ../start.sh
   client_id: rota
-  client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in ../start.sh; ignored there,
-                                           # where the rota is a public client
-  backchannel_logout: true      # the provider ending a session there ends it here
+  client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in ../start.sh
+  backchannel_logout: true                 # the provider ending a session there ends it here
 session:
   table: session
   identity: person
+  methods: auth_method                     # which account at the provider is which cook
   fields:
     person_id: {}
-    name: {}
+    name: { from: person.name }
+  hook:
+    # A cook's first sign-in adds them here: the provider vouches for who they are.
+    first_sign_in: |
+      #{ create: #{ name: proof.name ?? proof.email } }
+    # Only cooks get in: the provider gives the role `cook` to HR's Kitchen team. Checked at
+    # every sign-in, so leaving the team counts from the next one.
+    sign_in: |
+      if !(proof.roles ?? []).contains("cook") { throw "The rota is for the kitchen team."; }
+      #{}

@@ -1,0 +1,6 @@
+# As the wiki's client roles in ../../keycloak/realm.json: Maya edits the wiki, Omar reads it.
+# Both may open the handbook, with no roles, as at Keycloak.
+- { id: g-wiki-maya, app: wiki, person: maya, roles: [editor] }
+- { id: g-wiki-omar, app: wiki, person: omar, roles: [reader] }
+- { id: g-handbook-maya, app: handbook, person: maya, roles: [] }
+- { id: g-handbook-omar, app: handbook, person: omar, roles: [] }

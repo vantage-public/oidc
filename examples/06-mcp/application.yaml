@@ -1,5 +1,11 @@
-# No page and no `oidc_provider:`: the member's agent signs them in, and brings the token.
+# No page and no `oidc_provider:`: the member's agent signs them in, and brings the token. The
+# token's account finds the member through auth_method.
 session:
   identity: member
+  methods: auth_method
   fields:
-    member_id: {}
+    member_id: { from: person.id }
+  hook:
+    # A token whose account has no row: the agent gets a 403 with these words.
+    first_sign_in: |
+      #{ refuse: "You need a library card. Ask for one at the desk." }

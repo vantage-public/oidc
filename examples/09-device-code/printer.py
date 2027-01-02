@@ -8,7 +8,7 @@ desk (desk.py) or it goes unused for 30 days.
 
     python3 printer.py SKU BIN QUANTITY      # print one label, signing in first if need be
 
-ISSUER names the provider (Keycloak's realm by default), FLOOR_URL the floor's API, and
+ISSUER names the provider (Keycloak's realm by default; http://127.0.0.1:8209 for Vantage's), FLOOR_URL the floor's API, and
 PRINTER_STATE the file the refresh token is kept in."""
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from typing import Callable
 import httpx
 
 DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
-ISSUER = os.environ.get("ISSUER", "http://localhost:8180/realms/vantage-oidc")
+ISSUER = os.environ.get("ISSUER", "http://localhost:8180/realms/09-device-code")
 FLOOR = os.environ.get("FLOOR_URL", "http://127.0.0.1:8109")
 STATE = Path(os.environ.get("PRINTER_STATE", Path(__file__).parent / "data" / "printer.json"))
 

@@ -1,0 +1,33 @@
+# The example's own identity provider, at http://127.0.0.1:8210 (ISSUER, set by ../start.sh).
+# People sign in to the expense app here with a password. The two apps prove who they are with
+# their platform's token, not a secret.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  workload_issuers:
+    # The platform the apps run on: ../workload/issuer.py, as a Kubernetes cluster would be.
+    # Its tokens name this provider in `aud`.
+    cluster: { issuer: "http://127.0.0.1:8498", audience: "${profile.issuer}" }
+  apps:
+    expenses:
+      client_assertion: { issuer: cluster, subject: "system:serviceaccount:finance:expenses" }
+      grant_types: [authorization_code, token_exchange]
+      redirect_uris:
+        - http://127.0.0.1:8110/callback
+        - http://localhost:8110/callback
+    reconcile:
+      client_assertion: { issuer: cluster, subject: "system:serviceaccount:finance:reconcile" }
+      grant_types: [client_credentials]
+    intranet:                 # a public app (no proof): it may sign people in, and nothing more
+      redirect_uris: [http://127.0.0.1:8120/callback]
+  methods:
+    password: { type: password }
+  hook:
+    # The one rule for which app gets a token for which API, for whom. `grant` is the grant type
+    # in full, and `resource` what the token opens: the one asked for, else the app's own id.
+    allow: |
+      let payroll = "http://127.0.0.1:8410/payroll";
+      if app.id == "expenses" && grant.ends_with("token-exchange") { return resource == payroll && person.on_payroll; }
+      if app.id == "reconcile" && grant == "client_credentials" { return resource == payroll; }
+      resource == app.id
+  theme: { name: Demo provider }

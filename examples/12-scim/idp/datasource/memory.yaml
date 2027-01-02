@@ -1,0 +1,5 @@
+# Everything the provider keeps: people, their sign-in methods, the mail it would send, and its
+# own sessions, codes and keys. In memory, started from seeds/ at each start, so a restart undoes
+# every hire, fire and invite, and signs everyone out.
+type: memory
+seed_dir: seeds

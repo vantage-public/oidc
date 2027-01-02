@@ -1,11 +1,14 @@
 """A stand-in for the platform the HR system runs on, as a Kubernetes cluster is: it gives its
 service account a short-lived signed token in a file (a "projected" token), and publishes the
 key that checks it. Vantage's provider trusts it as `workload_issuers.people`
-(provider/idp/api/vantage_oidc.yaml), so the HR system proves who it is with its token, and
-keeps no client secret. The same as 10's, on a port of its own: the provider caches each
-issuer's key, and two issuers at one address would have it refuse one of them for a while.
+(idp/api/idp.yaml), so the HR system proves who it is with its token, and keeps no client
+secret. The same as 10's, on a port of its own: the provider caches each issuer's key, and two
+issuers at one address would have it refuse one of them for a while.
 
-    python3 workload/issuer.py      # http://127.0.0.1:8114, the token in data/tokens/hr
+    python3 workload/issuer.py      # http://127.0.0.1:8412, the token in data/tokens/hr
+
+It writes one for `timesheets` too (data/tokens/timesheets), another service on the same
+platform, which the tests use to show the provider gives SCIM tokens to HR alone.
 
 The token names the service account in `sub` (`system:serviceaccount:people:hr`), the provider
 in `aud`, and lasts an hour. It is written again every 10 minutes, as the kubelet renews it.
@@ -29,10 +32,10 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
-ISSUER = os.environ.get("WORKLOAD_ISSUER", "http://127.0.0.1:8114")
-AUDIENCE = os.environ.get("WORKLOAD_AUDIENCE", "http://127.0.0.1:8191")   # the provider
+ISSUER = os.environ.get("WORKLOAD_ISSUER", "http://127.0.0.1:8412")
+AUDIENCE = os.environ.get("WORKLOAD_AUDIENCE", "http://127.0.0.1:8212")   # the provider
 TOKENS = Path(os.environ.get("WORKLOAD_TOKENS", Path(__file__).parent.parent / "data" / "tokens"))
-NAMESPACE, ACCOUNTS = "people", ["hr"]
+NAMESPACE, ACCOUNTS = "people", ["hr", "timesheets"]
 LIFETIME, RENEW = 3600, 600
 
 KEY_FILE = TOKENS.parent / "workload-key.pem"

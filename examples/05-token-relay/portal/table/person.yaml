@@ -1,8 +1,7 @@
-# Empty at first: `session.sign_up` adds each person at their first sign-in.
+# Empty at first: `session.hook.first_sign_in` adds each person at their first sign-in. Which
+# account at the provider is whose is in auth_method, not here.
 datasource: main
 title: Person
 columns:
   id: { type: string, flags: [id] }
   name: { type: string, flags: [title] }
-  iss: { type: string }
-  sub: { type: string }

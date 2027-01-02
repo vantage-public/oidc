@@ -1,0 +1,5 @@
+# The people who were here before HR connected: no `external_id`, so SCIM can't see or change
+# them. Sara is already in the Kitchen team.
+- { id: maya, email: maya@example.com, name: Maya Lind, enabled: true, email_verified: true, preferred_username: maya, groups: [] }
+- { id: omar, email: omar@example.com, name: Omar Haddad, enabled: true, email_verified: true, preferred_username: omar, groups: [] }
+- { id: sara, email: sara@example.com, name: Sara Nyberg, enabled: true, email_verified: true, preferred_username: sara, groups: [Kitchen] }

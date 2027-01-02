@@ -1,0 +1,5 @@
+# GET /api/me: who is signed in, and their roles.
+kind: script
+body: |
+  let me = session.identity(session.person_id);
+  #{ id: session.person_id, name: me.name, roles: session.roles }

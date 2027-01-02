@@ -1,4 +1,5 @@
--- No people here: each row in `person` is made at that person's first sign-in.
+-- No people here: each person, and the auth_method row for their account, is made at their
+-- first sign-in.
 INSERT INTO equipment (id, branch, name, taken_by) VALUES
   ('e-1', 'emea',    'Laptop, 14 inch, UK keyboard',     NULL),
   ('e-2', 'emea',    'Laptop, 14 inch, German keyboard', NULL),

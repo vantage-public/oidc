@@ -1,7 +1,8 @@
--- `sub` is the id each person has in provider/realm/vantage-oidc.json. Noor isn't a customer.
-INSERT INTO customer (id, name, iss, sub) VALUES
-  ('c-1041', 'Maya Lind',   'http://localhost:8180/realms/vantage-oidc', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01'),
-  ('c-1077', 'Omar Haddad', 'http://localhost:8180/realms/vantage-oidc', '6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a02');
+-- Noor isn't a customer. Each customer's account at the provider is a row in auth_method, which
+-- seed.sh writes for the provider PROVIDER names.
+INSERT INTO customer (id, name) VALUES
+  ('c-1041', 'Maya Lind'),
+  ('c-1077', 'Omar Haddad');
 
 INSERT INTO meter (id, customer_id, kind, address, reading, unit, read_on) VALUES
   ('E-20418', 'c-1041', 'Electricity', '4 Mill Lane',       18204, 'kWh', '14 December'),

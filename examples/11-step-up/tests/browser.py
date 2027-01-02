@@ -1,9 +1,12 @@
-"""A browser as far as the payouts app needs one (see provider/pages.py), and Priya's phone."""
+"""A browser as far as the payouts app needs one: cookies, redirects one at a time, the
+provider's pages (Keycloak's forms, or the Vantage provider's: see provider/pages.py). And
+Priya's phone."""
 
 from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import sys
 import time
 from pathlib import Path
@@ -11,37 +14,49 @@ from urllib.parse import urljoin
 
 import httpx
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "provider"))
+EXAMPLE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(EXAMPLE.parents[1] / "provider"))
 import pages  # noqa: E402
 
-PAYOUTS = "http://127.0.0.1:8112"
-REALM = "vantage-oidc"
-PHONE_KEY = b"demo-only-priya-phone-key"   # as in provider/realm/vantage-oidc.json
+APP = "http://localhost:8111"
+PROVIDER = pages.Provider(EXAMPLE, 11)
+# As in keycloak/realm.json and idp/seeds/auth_method.yaml.
+PHONE_KEYS = {"priya": b"demo-only-priya-phone-key", "omar": b"demo-only-omar-phone-key"}
+
+# The last 30-second step each phone's code was used in, across test runs: a provider takes a
+# code once, and counts a second try as a wrong code (five in 15 minutes lock the person out).
+USED = EXAMPLE / "data" / "phone-steps.json"
 
 
-_used: set[int] = set()
-
-
-def phone_code() -> str:
-    """The code on Priya's phone (RFC 6238). Keycloak takes each code once, so a second one
-    in the same 30 seconds waits for the next."""
+def phone_code(username: str = "priya") -> str:
+    """The code on that person's phone (RFC 6238). A second one in the same 30 seconds waits
+    for the next."""
+    used = json.loads(USED.read_text()) if USED.exists() else {}
     step = int(time.time()) // 30
-    if step in _used:
+    if used.get(username, 0) >= step:
         time.sleep(30 - time.time() % 30 + 0.5)
         step = int(time.time()) // 30
-    _used.add(step)
-    digest = hmac.new(PHONE_KEY, step.to_bytes(8, "big"), hashlib.sha1).digest()
+    used[username] = step
+    USED.write_text(json.dumps(used))
+    digest = hmac.new(PHONE_KEYS[username], step.to_bytes(8, "big"), hashlib.sha1).digest()
     start = digest[-1] & 15
     return f"{(int.from_bytes(digest[start:start + 4], 'big') & 0x7FFFFFFF) % 1_000_000:06d}"
 
 
 def asks_for_a_code(page: httpx.Response) -> bool:
-    return pages.at_provider(page.url, REALM) and 'name="otp"' in page.text
+    """Whether `page` is the provider's form for the code: Keycloak's, or the step the Vantage
+    provider's `sign_in` hook asked for with require("otp")."""
+    if not PROVIDER.at_provider(page.url):
+        return False
+    if pages.PROVIDER == "keycloak":
+        return 'name="otp"' in page.text
+    return 'name="code"' in page.text and any(
+        a.endswith("/authorize/require") for a, _ in pages.forms(page.text))
 
 
 class Browser:
     def __init__(self) -> None:
-        self.http = httpx.Client(timeout=10, headers={"Accept": "text/html"})
+        self.http = httpx.Client(timeout=4, headers={"Accept": "text/html"})
 
     def get(self, url: str, **kw) -> httpx.Response:
         return self._send("GET", url, **kw)
@@ -50,7 +65,13 @@ class Browser:
         return self._send("POST", url, **kw)
 
     def _send(self, method: str, url: str, **kw) -> httpx.Response:
-        answer = self.http.request(method, urljoin(PAYOUTS, url), **kw)
+        """One request, no redirect followed. The app limits sign-in requests per address (ten,
+        then one a second), and a run of these tests can reach that: wait as long as it says."""
+        for _ in range(4):
+            answer = self.http.request(method, urljoin(APP, url), **kw)
+            if answer.status_code != 429:
+                break
+            time.sleep(float(answer.headers.get("retry-after", "1")))
         # Keycloak marks its cookies `Secure`. A browser sends those to http://localhost too;
         # Python's cookie jar wouldn't.
         for cookie in self.http.cookies.jar:
@@ -58,6 +79,7 @@ class Browser:
         return answer
 
     def follow(self, answer: httpx.Response) -> httpx.Response:
+        """Follow redirects to a page."""
         for _ in range(10):
             if not answer.is_redirect:
                 return answer
@@ -65,23 +87,31 @@ class Browser:
         raise AssertionError(f"too many redirects, the last to {answer.url}")
 
     def sign_in(self, username: str) -> httpx.Response:
-        """The app's /login, the provider's pages, and back."""
-        return self.at_provider(self.get("/login"), username)
-
-    def at_provider(self, answer: httpx.Response, username: str) -> httpx.Response:
-        """From a redirect to the provider to the app's page after it: the provider's session
-        if it takes that, else `username` signs in. Keycloak's code page is the answer."""
-        page = pages.through(self, answer)
+        """The page's Sign in link, the provider's sign-in page, and back to the app's page."""
+        page = PROVIDER.through(self, self.get("/api/login?return_to=/"))
         if not page.is_redirect:
-            page = pages.fill_in(self, page, username, REALM)
+            page = PROVIDER.fill_in(self, page, username)
         return self.follow(page)
 
-    def enter_code(self, page: httpx.Response, code: str) -> httpx.Response:
-        [action] = [a for a, _ in pages.forms(page.text, form_id="kc-otp-login-form")]
-        return self.follow(self.post(action, data={"otp": code}))
+    def enter_code(self, form: httpx.Response, code: str) -> httpx.Response:
+        """The code on the provider's form: the redirect back to the app, or the form again."""
+        if pages.PROVIDER == "keycloak":
+            [action] = [a for a, _ in pages.forms(form.text, form_id="kc-otp-login-form")]
+            return PROVIDER.through(self, self.post(action, data={"otp": code}))
+        [(action, hidden)] = [(a, h) for a, h in pages.forms(form.text)
+                              if a.endswith("/authorize/require")]
+        answer = self.post(urljoin(str(form.url), action), data={**hidden, "code": code},
+                           headers={"Origin": PROVIDER.issuer})
+        return PROVIDER.through(self, answer)
+
+    def api(self, path: str) -> httpx.Response:
+        """A read as the page's script makes it."""
+        return self.get(f"/api{path}", headers={"Accept": "application/json"})
 
     def approve(self, payout: str) -> httpx.Response:
-        return self.post(f"/payouts/{payout}/approve", headers={"Origin": PAYOUTS})
+        """Press Approve: the page's script POSTs the action."""
+        return self.post(f"/api/payouts/{payout}/approve", json={},
+                         headers={"Accept": "application/json", "Origin": APP})
 
     def payouts(self) -> dict:
-        return self.get("/payouts", headers={"Accept": "application/json"}).raise_for_status().json()
+        return {row["id"]: row for row in self.api("/payouts").raise_for_status().json()["data"]}

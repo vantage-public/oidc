@@ -1,0 +1,2 @@
+# The same people as ../../keycloak/america.json.
+- { id: omar, email: omar@example.com, name: Omar Haddad, active: true, email_verified: true, preferred_username: omar }

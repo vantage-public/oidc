@@ -27,8 +27,8 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 
-ISSUER = os.environ.get("ISSUER", "http://127.0.0.1:8191")
-PAYROLL = os.environ.get("PAYROLL_URL", "http://127.0.0.1:8111/payroll")
+ISSUER = os.environ.get("ISSUER", "http://127.0.0.1:8210")
+PAYROLL = os.environ.get("PAYROLL_URL", "http://127.0.0.1:8410/payroll")
 HERE = os.environ.get("EXPENSES_URL", "http://127.0.0.1:8110")
 TOKEN_FILE = Path(os.environ.get("EXPENSES_TOKEN", Path(__file__).parent.parent / "data" / "tokens" / "expenses"))
 CLIENT_ID = "expenses"

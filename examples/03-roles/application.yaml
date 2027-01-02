@@ -5,6 +5,11 @@ oidc_provider:
 session:
   table: session
   identity: person
+  methods: auth_method                     # who signs in as whom: one row per account
   fields:
-    person_id: {}
-    roles: { list: true }   # as the provider gave them, at sign-in
+    person_id: {}                          # who it is: filled at every sign-in
+    roles: { list: true, from: proof.roles }   # as the provider gave them; none is []
+  hook:
+    # Everyone with an account at the provider may enter: the first sign-in makes their row.
+    first_sign_in: |
+      #{ create: #{ name: proof.name ?? proof.preferred_username } }

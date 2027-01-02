@@ -1,5 +1,12 @@
 # No page and no `oidc_provider:`: the engineer's agent signs them in, and brings the token.
+# api/incidents.yaml trusts the provider's tokens, and finds the engineer by their account there:
+# one row in auth_method each (`kind` the provider's issuer, `subject` <iss>|<sub>).
 session:
   identity: engineer
+  methods: auth_method
   fields:
-    engineer_id: {}
+    engineer_id: { from: person.id }
+  hook:
+    # A token whose account has no row: someone the provider knows, but not on the rota.
+    first_sign_in: |
+      #{ refuse: "You aren't on the on-call rota." }

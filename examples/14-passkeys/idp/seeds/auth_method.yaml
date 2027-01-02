@@ -1,0 +1,3 @@
+# Dana's password is `demo`: the Argon2id hash below. Seed files are the trusted way to write a
+# `secret`; no page or API can. Nobody has a passkey yet: they come from Dana's links.
+- { id: m-dana, person: dana, kind: password, subject: dana, enabled: true, created_at: 1767225600, secret: "$argon2id$v=19$m=19456,t=2,p=1$okzZCEgSSxqYfn9k47jV5Q$4svea0Ykq9o44rKT9NLDhUUZnQaSU71yRq+VhsUyAdY" }

@@ -1,0 +1,15 @@
+# The night shift. Their `id` is the `sub` apps see. The night manager sees everyone at the desk;
+# anyone else only themselves.
+datasource: memory
+title: Person
+columns:
+  id: { type: string, flags: [id] }
+  email: { type: string }
+  name: { type: string, flags: [title] }
+  active: { type: bool }
+  email_verified: { type: bool }
+  preferred_username: { type: string }
+  manager: { type: bool }               # Dana: makes enrolment links, takes passkeys away
+invariants:
+  id:
+    script: if !session.manager { table.where("id", session.person_id) }

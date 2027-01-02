@@ -1,0 +1,24 @@
+# The night desk, at http://127.0.0.1:8414/desk: the staff, their passkeys, and enrolment links.
+# An ordinary API over the provider's own tables, in the same process, under the tables' own
+# rules (table/auth_method.yaml): the night manager sees everyone's rows, anyone else their own.
+# The kiosk calls it with the access token of whoever signed in at its manager page.
+kind: rest
+path: /desk
+entities:
+  - name: staff             # GET /desk/staff
+    observe: person
+    params: { columns: [id, name] }
+    methods: [list]
+  - name: passkeys          # GET /desk/passkeys?kind=passkey&person=aiko, DELETE /desk/passkeys/{id}
+    observe: auth_method
+    params: { columns: [id, person, kind, subject, created_at, last_used_at, enabled], filter: [kind, person] }
+    methods: [list, delete]
+routes:
+  POST /enrolment_link: enrolment_link   # { "person": "aiko" }
+actions: [enrolment_link]
+auth:
+  oidc:
+    token: access
+    # The provider's own tokens, made for `desk` (the kiosk's `audience`): their `sub` is the
+    # person's row id, so no `resolve` and no methods table on this side.
+    trust: [{ issuer: self, audience: desk }]

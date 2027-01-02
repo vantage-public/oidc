@@ -1,0 +1,4 @@
+# The same people and roles as ../../keycloak/realm.json.
+- { id: priya, email: priya@example.com, name: Priya Shah, active: true, email_verified: true, preferred_username: priya, roles: [finance] }
+- { id: maya, email: maya@example.com, name: Maya Lind, active: true, email_verified: true, preferred_username: maya, roles: [] }
+- { id: omar, email: omar@example.com, name: Omar Haddad, active: true, email_verified: true, preferred_username: omar, roles: [finance] }

@@ -2,7 +2,7 @@ kind: rest
 path: /api
 description: >
   The on-call desk: the incidents open now, and acknowledging one as the engineer who signed in.
-mcp: { mount: main }       # http://127.0.0.1:8118/mcp
+mcp: { mount: main }       # http://127.0.0.1:8115/mcp
 entities:
   - name: incidents        # the tool list_incidents
     observe: incident
@@ -13,7 +13,6 @@ auth:
   oidc:
     token: access
     trust:
-      - issuer: "${profile.issuer}"          # ISSUER in start.sh; agents are told to sign in there
-        audience: "${profile.mcp_audience}"  # MCP_AUDIENCE in start.sh: only tokens made for this
-                                             # address (MCP_URL), where the provider can say so
-        resolve: engineer
+      - issuer: "${profile.issuer}"      # ISSUER in start.sh; agents are told to sign in there
+        audience: "${profile.mcp_url}"   # MCP_URL in start.sh: only tokens made for this address
+        # No `resolve`: session.methods in application.yaml finds the engineer.

@@ -1,10 +1,10 @@
 """A stand-in for the platform the apps run on, as a Kubernetes cluster is: it gives each
 service account a short-lived signed token in a file (a "projected" token), and publishes the
 key that checks them. Vantage's provider trusts it as `workload_issuers.cluster`
-(provider/idp/api/vantage_oidc.yaml), so an app proves who it is with its token, and keeps no
+(idp/api/idp.yaml), so an app proves who it is with its token, and keeps no
 client secret.
 
-    python3 workload/issuer.py      # http://127.0.0.1:8198, tokens in data/tokens/
+    python3 workload/issuer.py      # http://127.0.0.1:8498, tokens in data/tokens/
 
 Each token names its service account in `sub` (`system:serviceaccount:finance:expenses`), the
 provider in `aud`, and lasts an hour. They are written again every 10 minutes, as the kubelet
@@ -29,8 +29,8 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
-ISSUER = os.environ.get("WORKLOAD_ISSUER", "http://127.0.0.1:8198")
-AUDIENCE = os.environ.get("WORKLOAD_AUDIENCE", "http://127.0.0.1:8191")   # the provider
+ISSUER = os.environ.get("WORKLOAD_ISSUER", "http://127.0.0.1:8498")
+AUDIENCE = os.environ.get("WORKLOAD_AUDIENCE", "http://127.0.0.1:8210")   # the provider
 TOKENS = Path(os.environ.get("WORKLOAD_TOKENS", Path(__file__).parent.parent / "data" / "tokens"))
 ACCOUNTS = ["expenses", "reconcile"]          # namespace `finance`
 LIFETIME, RENEW = 3600, 600

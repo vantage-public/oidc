@@ -12,14 +12,13 @@ A company has two branches, EMEA and America, and each has its own SSO provider.
 
 ## Run it
 
-As in [01](../01-sign-in/README.md). The first line is only needed if Keycloak runs from an earlier checkout:
+As in [01](../01-sign-in/README.md):
 
 ```sh
-docker compose -f ../../provider/compose.yaml down
 ./start.sh
 ```
 
-The app is at http://equipment.localhost:8107.
+It imports the two branches' realms, `keycloak/emea.json` and `keycloak/america.json`, the first time. The app is at http://localhost:8107.
 
 ## Try it
 
@@ -28,9 +27,9 @@ All passwords are `demo`. EMEA has `maya` and `noor`. America has `omar`. Use a 
 - Sign in as `noor` at EMEA and take a laptop. `maya` sees that Noor has it.
 - Sign in as `omar` at America. The list is America's equipment, without Noor's laptop.
 - Try `maya` at America. That provider has no such account, so its sign-in form refuses.
-- Open http://equipment.localhost:8107/login, with no branch. The answer is a 400 that names both.
+- Open http://localhost:8107/login, with no branch. The answer is a 400 that names both.
 
-To put the equipment back, stop the app and run `./seed.sh`.
+To put the equipment back, stop the app and run `./seed.sh`. After `docker compose -f ../../provider/compose.yaml down`, which forgets every realm, run `./seed.sh` again too: Keycloak gives its people new ids, so the old `auth_method` rows find nobody.
 
 ## How it's built
 
@@ -51,25 +50,34 @@ oidc_providers:                               # one per branch; the name is the 
 ```yaml
 auth:
   session:
-    sign_in: [sign_in]
     login: { providers: [emea, america] }   # /login/emea and /login/america
 ```
 
 Each has its own callback too, `/callback/emea` and `/callback/america`. The page's two buttons are links to the two `/login` addresses.
 
-`action/sign_in.yaml` gets the provider's name in `args.provider` and copies it into the session as the branch:
+There is no sign-in script. The rest of `application.yaml` says who a sign-in is, and at which branch:
 
 ```yaml
-body: |
-  let who = session.check_id_token(args.id_token);
-  let id = session.find_identity(who);    // by provider and account, never by email
-  if id == () {
-    id = session.sign_up(#{
-      name: who.name ?? who.preferred_username, email: who.email, iss: who.iss, sub: who.sub
-    });
-  }
-  #{ token: session.create(id, #{ branch: args.provider }) }
+session:
+  table: session
+  identity: person
+  methods: auth_method                        # one row per account: `kind` is the branch
+  fields:
+    person_id: {}
+    branch: { from: method.kind }             # emea or america: the provider they signed in at
+  hook:
+    first_sign_in: |                          # no row for this account yet: a new person
+      #{ create: #{ name: proof.name ?? proof.preferred_username, email: proof.email } }
 ```
+
+`table/auth_method.yaml` has one row for each account at a branch's provider. Its `kind` is the provider's name in `oidc_providers:`, and its `subject` the account there (the provider's issuer and `sub`):
+
+| person | kind | subject |
+|---|---|---|
+| 0194…a1 | emea | http://localhost:8180/realms/07-two-sso-providers-emea\|3f0c… |
+| 0194…b7 | america | http://localhost:8180/realms/07-two-sso-providers-america\|9d21… |
+
+The first time someone signs in, no row has their account, so `first_sign_in` runs: it makes a `person` from the token's name and email, and Vantage adds the row. From then on the row finds them. The session's `branch` is the row's `kind`.
 
 One rule in `table/equipment.yaml` does the rest:
 
@@ -85,9 +93,10 @@ Everyone with an account at a branch's provider gets in, so each issuer must be 
 
 ## Good to know
 
-- Here both providers are one Keycloak with two realms, in `provider/realm/`. In a real company they would be two separate services.
+- Here both providers are one Keycloak with two realms, `keycloak/emea.json` and `keycloak/america.json`. In a real company they would be two separate services.
 - An API with `login:` accepts only sessions from the providers it lists. Another API in the same app could be for one branch only.
-- People are matched by the token's `iss` and `sub`, the provider and the account there, never by email. Each provider decides which emails its accounts carry, so an email from one says nothing about an account at the other. `seeds/schema.sql` makes the pair unique in `person`.
+- People are matched by their account, the `auth_method` row's `kind` and `subject`, never by email. Each provider decides which emails its accounts carry, so an email from one says nothing about an account at the other. `seeds/schema.sql` makes the pair unique.
+- To let one person in from both branches, add a second `auth_method` row for them with the other `kind`. Their session's `branch` is still the one they signed in at.
 - An answer from one provider is refused at the other's callback.
 - To add a branch, add its provider to `oidc_providers:` and its name to `providers:`, and register `/callback/<name>`, as a full address, at the provider. Then add a button and a `BRANCHES` entry in the page, and equipment rows with that `branch`.
 
@@ -103,13 +112,39 @@ As in [01](../01-sign-in/README.md#before-you-deploy), once for each provider, w
   ```
 
   `./start.sh` needs the variable too, once the key is in the file.
+- If you deploy `idp/` too, leave out `idp/api/admin.yaml`: it is a test fixture, and its published token lets anyone read everyone's details.
 
 ## Provider
 
-`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8107. See the [top README](../../README.md#provider). What differs:
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead:
 
-- The two branches really are two providers, each on its own port: EMEA on 8182 and America on 8183 with `idp-mock`, 8192 and 8193 with `idp`. A Vantage provider's issuer has no path, so the realms can't share one (CONCERNS.md C1).
-- With `idp`, each branch's provider signs people in through its own `idp-mock`, and keeps its own people. An account at one still says nothing about the other.
+```sh
+PROVIDER=idp IDP_SERVER=/path/to/enterprise/vantage-server ./start.sh
+```
+
+The two branches really are two providers: two `kind: idp` APIs of one project, `idp/`, served by one Enterprise vantage-server, EMEA at http://127.0.0.1:8207 and America at http://127.0.0.1:8257. A Vantage provider's issuer has no path, so the two can't share a port (CONCERNS.md C1). `idp/api/emea.yaml`:
+
+```yaml
+kind: idp
+idp:
+  issuer: "${profile.emea_issuer}"
+  keys_secret: "${secret.emea_keys}"
+  tables: { people: emea_person, methods: emea_auth_method }
+  apps:
+    equipment:
+      client_secret: "${secret.emea_client}"
+      redirect_uris:
+        - http://127.0.0.1:8107/callback/emea
+        - http://localhost:8107/callback/emea
+  methods:
+    password: { type: password }
+```
+
+`idp/api/america.yaml` is the same with America's tables and secrets. Two providers in one project write their `issuer` and `keys_secret` out, or both would get the same defaults, and each keeps its people in tables of its own: EMEA has `maya` and `noor` (`idp/seeds/emea_person.yaml`), America `omar`, all with the password `demo`, as in Keycloak. An account at one still says nothing about the other. The providers keep everything in memory and start from the seeds each time.
+
+Their admin desk, `idp/api/admin.yaml`, is on http://127.0.0.1:8307/admin (`emea_people`, `america_people`), as in [01](../01-sign-in/README.md#provider).
+
+A person is made at their first sign-in at whichever provider: after switching providers, run `./seed.sh` with the app stopped, or each person is there twice.
 
 ## Tests
 

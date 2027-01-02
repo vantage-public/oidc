@@ -5,6 +5,17 @@ oidc_provider:
 session:
   table: session
   identity: person
+  methods: auth_method                     # who signs in as whom: one row per account
   fields:
-    person_id: {}
-    crews: { list: true }   # from the provider's groups, at sign-in
+    person_id: {}                          # who it is: filled at every sign-in
+    crews: { list: true }                  # from the provider's groups, by the sign_in hook
+  hook:
+    # Anyone's first sign-in makes their person row (and its method row). The sign_in hook
+    # below still decides whether they get in: if it refuses, both rows go again.
+    first_sign_in: |
+      #{ create: #{ name: proof.name ?? proof.preferred_username } }
+    # Whoever is in a group listed in `crew` may enter.
+    sign_in: |
+      let crews = table("crew").where("id", "in", proof.groups ?? []).ids();
+      if crews.is_empty() { throw "You aren't in a crew yet. Ask the front office to add you to one, then sign in again."; }
+      #{ crews: crews }

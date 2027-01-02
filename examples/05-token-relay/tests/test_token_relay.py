@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from browser import Browser, pages
+from browser import PROVIDER, Browser
 from conftest import METERS
 
 DATABASE = Path(__file__).parent.parent / "portal" / "data" / "app.db"
@@ -39,11 +39,11 @@ def meters_api(token: str | None) -> httpx.Response:
 
 
 def ask_for_token(**form) -> dict:
-    """What the provider's token endpoint answers. Keycloak wants the client's secret; Vantage's
-    provider has none, and takes these clients as public ones."""
-    endpoint = pages.endpoints("vantage-oidc")["token_endpoint"]
-    client, secret = form.pop("client"), form.pop("secret")
-    if pages.PROVIDER == "keycloak":
+    """What the provider's token endpoint answers: with the client's secret for a confidential
+    client, and only its id for a public one."""
+    endpoint = PROVIDER.endpoints["token_endpoint"]
+    client, secret = form.pop("client"), form.pop("secret", None)
+    if secret:
         answer = httpx.post(endpoint, auth=(client, secret), data=form)
     else:
         answer = httpx.post(endpoint, data={**form, "client_id": client})
@@ -51,17 +51,17 @@ def ask_for_token(**form) -> dict:
 
 
 def token_for_another_app(browser: Browser) -> str:
-    """An access token of the same person at the same provider, for 01's client."""
-    back = "http://127.0.0.1:8101/callback"
-    ask = {"client_id": "sign-in", "redirect_uri": back, "response_type": "code", "scope": "openid",
+    """An access token of the same person at the same provider, for another of its apps:
+    `bill-viewer`, a public client with no audience."""
+    back = "http://127.0.0.1:8125/callback"
+    ask = {"client_id": "bill-viewer", "redirect_uri": back, "response_type": "code", "scope": "openid",
            "code_challenge": CHALLENGE, "code_challenge_method": "S256",
            "state": "s" * 16, "nonce": "n" * 16}
-    answer = browser.get(pages.endpoints("vantage-oidc")["authorization_endpoint"], params=ask)
-    # The Vantage provider asks "Continue as" first: 01 is a public client.
-    answer = pages.through(browser, answer, stop_at=back)
+    answer = browser.get(PROVIDER.endpoints["authorization_endpoint"], params=ask)
+    # The Vantage provider may ask "Continue as" first: `bill-viewer` is a public client.
+    answer = PROVIDER.through(browser, answer, stop_at=back)
     code = httpx.URL(browser.follow(answer, stop_at=back).headers["location"]).params["code"]
-    return ask_for_token(client="sign-in", secret="demo-only-sign-in-client-secret-never-reuse",
-                         grant_type="authorization_code", code=code, redirect_uri=back,
+    return ask_for_token(client="bill-viewer", grant_type="authorization_code", code=code, redirect_uri=back,
                          code_verifier=VERIFIER)["access_token"]
 
 
@@ -71,9 +71,10 @@ def ids(meters: list[dict]) -> set[str]:
 
 @pytest.fixture(autouse=True)
 def as_found(running_apps):
-    """Remove the sessions a test opened, and the people it signed in for the first time."""
+    """Remove the sessions a test opened, and the people (and their method rows) it signed in
+    for the first time."""
     with database() as db:
-        found = {table: rows(db, table) for table in ("session", "person")}
+        found = {table: rows(db, table) for table in ("session", "auth_method", "person")}
     yield
     with database() as db, db:
         for table, before in found.items():

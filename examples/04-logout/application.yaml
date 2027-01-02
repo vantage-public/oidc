@@ -8,9 +8,18 @@ oidc_provider:
 session:
   table: session
   identity: person
+  methods: auth_method         # who signs in as whom: one row per account
   max_age: 20                  # seconds after signing in, even with the page open
   recheck_seconds: 1           # how often the server checks open pages
   fields:
     person_id: {}
-    username: {}
+    username: { from: proof.preferred_username }   # the rota in `visit` uses it
     created_at: {}
+  hook:
+    # Everyone with an account at the provider may enter: the first sign-in makes their row.
+    first_sign_in: |
+      #{ create: #{ name: proof.name ?? proof.preferred_username } }
+    # One console at a time: this closes the one left behind.
+    sign_in: |
+      session.end_all(person.id);
+      #{}
