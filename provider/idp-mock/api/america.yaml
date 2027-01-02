@@ -1,6 +1,0 @@
-# The realm `america` (../../realm/america.json), at http://127.0.0.1:8183.
-kind: idp-mock
-idp:
-  theme: { name: America branch }
-  identities:
-    omar: { email: omar@example.com, name: Omar Haddad, preferred_username: omar }

@@ -1,8 +1,0 @@
-# The realm `safe` (../../realm/safe.json), at http://127.0.0.1:8184. The mock has no second
-# factor: a pick is all there is, so nobody here ever signs in with a one-time code.
-kind: idp-mock
-idp:
-  theme: { name: The family safe }
-  identities:
-    maya: { email: maya@example.com, name: Maya Lind, preferred_username: maya }
-    omar: { email: omar@example.com, name: Omar Haddad, preferred_username: omar }

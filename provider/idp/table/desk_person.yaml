@@ -1,8 +1,0 @@
-# The people of realm `vantage_oidc` again, read-only, for the device desk (../api/desk.yaml):
-# `vantage_oidc_person` is the project's session identity, and only sign-in reaches that one.
-datasource: directory
-table: vantage_oidc_person
-title: People (device desk)
-columns:
-  id: { type: string, flags: [id] }
-  name: { type: string, flags: [title] }

@@ -1,3 +1,0 @@
-# The provider's own tables: sessions, codes, refresh tokens, signing keys. In memory, so a restart
-# signs everyone out. The provider refuses SQL stores for these: it needs atomic claims.
-type: memory
