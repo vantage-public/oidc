@@ -49,7 +49,7 @@ body: |
 
 - **The refusal.** A run over 10,000 with no approval waiting is a 403: `{"type": "step_up_needed", "detail": "step-up needed: sign in again to approve this", "sign_in": "/api/step-up/<id>"}`. On the WebSocket it is the run's error, with `code: "step_up_needed"`.
 - **The new sign-in.** `web/index.html` opens `sign_in` with `?return_to=/`. Vantage sends the browser to the provider with `max_age=0`, `acr_values=mfa` and `login_hint` (her email, a session field). If the provider's discovery lists `vantage_step_up` in `authorization_details_types_supported`, as `idp` does, the payout goes too, as RFC 9396 `authorization_details`: `[{"type": "vantage_step_up", "action": "approve", "details": {"type": "payout", "payee": …, "amount": 18500, "currency": "EUR"}}]`. Keycloak lists no types and refuses ones it doesn't know, so it gets none, and its pages can't show what is being approved.
-- **The check.** At the callback, the new ID token must be the same person, signed in after the step-up started, with `acr` `mfa`; `authorization_details`, when the token has them, must be the payout's. Otherwise nothing is approved: "That sign-in is someone else's; nothing was approved." Her session doesn't change.
+- **The check.** At the callback, the new ID token must be the same person, signed in after the step-up started, with `acr` `mfa`; when the payout was sent as `authorization_details`, the token must carry them, exactly (a token without them approves nothing: "The provider approved something else; nothing was approved."). Otherwise nothing is approved: "That sign-in is someone else's; nothing was approved." Her session doesn't change.
 - **The approval** is kept in memory for 5 minutes, for her session, this action and this payout. The page runs the action again, and that run takes it. It is used once. If the payout changed in between (its `details` differ), the run fails with "This changed after you approved it. Approve it again." and the approval is gone.
 
 Who sees the payouts is a rule on the table, from the provider's `roles` claim, which the session keeps (`roles: { list: true, from: proof.roles }` in `application.yaml`):
@@ -117,13 +117,17 @@ idp:
     otp: { type: otp }
   hook:
     sign_in: |
-      if request.acr_values.contains("mfa") && !methods.contains("otp") { require("otp"); }
+      let step_up = request.acr_values.contains("mfa");
       let d = request.authorization_details ?? [];
+      let approving = false;
       for x in d {
-        if x.type == "vantage_step_up" && x.action == "approve" && x.details.amount > 20000 {
-          throw "Payouts over 20,000 need two approvers.";
+        if x.type == "vantage_step_up" && x.action == "approve" {
+          approving = true;
+          if x.details.amount > 20000 { throw "Payouts over 20,000 need two approvers."; }
         }
       }
+      if step_up && !approving { throw "This sign-in doesn't say what it approves. Start again from the app."; }
+      if step_up && !methods.contains("otp") { require("otp"); }
       #{ authorization_details: request.authorization_details }
     claims: |
       #{ acr: if methods.contains("otp") { "mfa" } else { "pwd" }, roles: person.roles }
@@ -132,6 +136,7 @@ idp:
 - A normal sign-in is the password. `acr_values=mfa` adds the code (`require("otp")`).
 - This provider lists `vantage_step_up` in its discovery, so the app sends the payout. The `sign_in` hook reads it from `request.authorization_details` (the action's key is `action`, what its `details:` made is `details`, with its own `type: "payout"` inside), refuses over 20,000, and returns them, which puts them in the ID token for the app to check. Without that return they stay out of the token; return a filtered list to keep less.
 - Refuse on them in `sign_in`: the `allow` hook doesn't see them.
+- A step-up (`acr_values=mfa`) whose request has no `vantage_step_up` entry for `approve` is refused before the code is asked for: the details were taken off the sign-in address, and the 20,000 limit would not see the payout. The app refuses such a sign-in too.
 - `acr` comes from the `claims` hook: what she did, not what was asked.
 - Priya and Omar have phones (sealed `otp` rows, as in [08](../08-one-time-code/README.md#provider)); Maya has a password only and no roles.
 - The provider keeps everything in memory and starts from the seeds each time, so a restart forgets used codes and locks.

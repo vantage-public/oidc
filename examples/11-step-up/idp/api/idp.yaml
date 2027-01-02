@@ -19,15 +19,21 @@ idp:
     #   [{ type: "vantage_step_up", action: "approve", details: { type: "payout", ... } }]
     # (this provider lists vantage_step_up in its discovery, so the app sends them). Only then
     # is the code asked for. Refuse on them here: the `allow` hook doesn't see them. Returning
-    # them puts them in the ID token; without that they stay out of it.
+    # them puts them in the ID token; without that they stay out of it. A step-up (acr_values
+    # mfa) that arrives without them is refused: someone took them off the address on its way
+    # here, and the limit below would never see the payout.
     sign_in: |
-      if request.acr_values.contains("mfa") && !methods.contains("otp") { require("otp"); }
+      let step_up = request.acr_values.contains("mfa");
       let d = request.authorization_details ?? [];
+      let approving = false;
       for x in d {
-        if x.type == "vantage_step_up" && x.action == "approve" && x.details.amount > 20000 {
-          throw "Payouts over 20,000 need two approvers.";
+        if x.type == "vantage_step_up" && x.action == "approve" {
+          approving = true;
+          if x.details.amount > 20000 { throw "Payouts over 20,000 need two approvers."; }
         }
       }
+      if step_up && !approving { throw "This sign-in doesn't say what it approves. Start again from the app."; }
+      if step_up && !methods.contains("otp") { require("otp"); }
       #{ authorization_details: request.authorization_details }
     # `acr` is what she did, not what was asked: an app that asked for `mfa` and gets `pwd`
     # refuses the sign-in.
