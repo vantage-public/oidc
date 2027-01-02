@@ -1,0 +1,14 @@
+# The payouts waiting for finance. Approving one writes who did, when, and how they had signed
+# in (`approved_acr`: `pwd`, or `mfa` after a step-up).
+datasource: main
+title: Payout
+columns:
+  id: { type: string, flags: [id] }
+  payee: { type: string, flags: [title] }
+  amount: { type: int }            # whole euros: step_up.when compares it with 10000
+  approved_by: { type: string, references: person }
+  approved_at: { type: timestamp }
+  approved_acr: { type: string }
+invariants:
+  id:         # on every read and write, whichever API or action makes it
+    script: if !session.roles.contains("finance") { fail("You have no grant for payouts."); }

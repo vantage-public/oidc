@@ -1,0 +1,20 @@
+# The example's own identity provider, at http://127.0.0.1:8205 (ISSUER, set by ../start.sh).
+# People sign in here with a password, as at Keycloak.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    energy-portal:
+      client_secret: "${secret.oidc_client}"           # SECRET_OIDC_CLIENT, the portal's too
+      redirect_uris:
+        - http://127.0.0.1:8105/callback
+        - http://localhost:8105/callback
+      audience: [meters]          # into the `aud` of its access tokens, as Keycloak's mapper
+      lifetimes: { access: 120 }  # seconds, as Keycloak's per-client lifespan
+    # Another app of the same provider, with no audience: the tests check that the Meter API
+    # refuses its tokens. A public app (no secret), with nothing behind its address.
+    bill-viewer:
+      redirect_uris: [http://127.0.0.1:8125/callback]
+  methods:
+    password: { type: password }
+  theme: { name: Demo provider }

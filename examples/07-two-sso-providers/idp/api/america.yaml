@@ -1,0 +1,16 @@
+# America's identity provider, at http://127.0.0.1:8257 (AMERICA_ISSUER, set by ../start.sh):
+# the same as emea.yaml, with America's people and its own secrets.
+kind: idp
+idp:
+  issuer: "${profile.america_issuer}"
+  keys_secret: "${secret.america_keys}"
+  tables: { people: america_person, methods: america_auth_method }
+  apps:
+    equipment:
+      client_secret: "${secret.america_client}"        # SECRET_AMERICA_CLIENT, the app's too
+      redirect_uris:
+        - http://127.0.0.1:8107/callback/america
+        - http://localhost:8107/callback/america
+  methods:
+    password: { type: password }
+  theme: { name: America branch }

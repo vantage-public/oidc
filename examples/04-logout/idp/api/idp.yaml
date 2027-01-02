@@ -1,0 +1,15 @@
+# The example's own identity provider, at http://127.0.0.1:8204 (ISSUER, set by ../start.sh).
+# People sign in here with a password, as at Keycloak. The app's three addresses have the
+# standard client metadata names, as Keycloak's client has them.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    front-desk:
+      client_secret: "${secret.oidc_client}"           # SECRET_OIDC_CLIENT, the app's too
+      redirect_uris: [http://127.0.0.1:8104/v1/callback]
+      post_logout_redirect_uris: [http://127.0.0.1:8104/]          # where /logout may send back
+      backchannel_logout_uri: http://127.0.0.1:8104/v1/backchannel-logout
+  methods:
+    password: { type: password }
+  theme: { name: Demo provider }

@@ -1,0 +1,5 @@
+# The same people as ../../keycloak/realm.json. Dana runs the night shift; Aiko and Tomás clock
+# in at the kiosk, once they have a passkey from her link.
+- { id: dana, email: dana@example.com, name: Dana Okoye, active: true, email_verified: true, preferred_username: dana, manager: true }
+- { id: aiko, email: aiko@example.com, name: Aiko Tanaka, active: true, email_verified: true, preferred_username: aiko, manager: false }
+- { id: tomas, email: tomas@example.com, name: Tomás Ruiz, active: true, email_verified: true, preferred_username: tomas, manager: false }

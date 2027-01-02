@@ -1,0 +1,13 @@
+# The people the provider knows: the ones who were here before HR (seeds/person.yaml) and the
+# ones HR hires over SCIM. Their `id` is the `sub` apps see.
+datasource: memory
+title: Person
+columns:
+  id: { type: string, flags: [id] }
+  email: { type: string }
+  name: { type: string, flags: [title] }
+  enabled: { type: bool }               # SCIM's `active`: off ends every session of theirs
+  email_verified: { type: bool }        # SCIM sets it: HR is the authority on the email
+  preferred_username: { type: string }
+  external_id: { type: string }         # HR's employee number; SCIM sees only people with one
+  groups: { type: json }                # team names, as SCIM writes them: ["Kitchen"]

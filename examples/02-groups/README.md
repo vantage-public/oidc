@@ -18,43 +18,40 @@ As in [01](../01-sign-in/README.md), which also covers sessions, sign-out and de
 ./start.sh
 ```
 
-The app is at http://groups.localhost:8102. If you ran Keycloak from an earlier checkout, remove it first, so that it reads the new client:
-
-```sh
-docker compose -f ../../provider/compose.yaml down
-```
+It imports this example's realm, `keycloak/realm.json` (realm `02-groups`), the first time. The app is at http://127.0.0.1:8102.
 
 ## Try it
 
 - `maya` is in `stage-crew` and `omar` is in `box-office`. Each sees their own crew's shifts.
 - `noor` is in no crew and is told to ask the front office.
-- Add Maya to `box-office` in the Keycloak console and sign in again. They see both crews' shifts. Take them out again before you run the tests.
+- Add Maya to `box-office` in the [Keycloak admin console](http://localhost:8180/admin) (`admin` / `demo-admin`, realm `02-groups`) and sign in again. They see both crews' shifts. Take them out again before you run the tests.
 
 ## How it's built
 
-`action/sign_in.yaml`:
+There is no sign-in script. `application.yaml`:
 
 ```yaml
-# Runs once the provider has signed someone in. Whoever is in a group listed in `crew` may enter.
-kind: script
-params: { id_token: { type: string }, provider: { type: string } }
-returns: { token: { type: string } }
-body: |
-  let who = session.check_id_token(args.id_token);
-  let crews = table("crew").where("id", "in", who.groups ?? []).ids();
-  if crews.is_empty() {
-    fail("You aren't in a crew yet. Ask the front office to add you to one, then sign in again.");
-  }
-  let id = session.find_identity(who);
-  if id == () {
-    id = session.sign_up(#{ name: who.name ?? who.preferred_username, iss: who.iss, sub: who.sub });
-  }
-  #{ token: session.create(id, #{ crews: crews }) }
+session:
+  table: session
+  identity: person
+  methods: auth_method
+  fields:
+    person_id: {}
+    crews: { list: true }
+  hook:
+    first_sign_in: |
+      #{ create: #{ name: proof.name ?? proof.preferred_username } }
+    sign_in: |
+      let crews = table("crew").where("id", "in", proof.groups ?? []).ids();
+      if crews.is_empty() { throw "You aren't in a crew yet. Ask the front office to add you to one, then sign in again."; }
+      #{ crews: crews }
 ```
 
-No script names a group, so letting a new crew in is one row in `crew`. The crews are looked up before anything is written, so a refused person leaves no row. Only groups found in `crew` reach the session; a person's other groups at the company don't.
+`table/auth_method.yaml` has one row for each account at the provider. At someone's first sign-in no row has their account as its `subject`, so `first_sign_in` runs: it makes their `person` row, and Vantage adds the method row for their account. From then on that row finds them. The email plays no part and isn't stored.
 
-`session.crews` is a list field, `crews: { list: true }` in `application.yaml`. `table/shift.yaml` uses it in a condition:
+`sign_in` runs at every sign-in, once the person is known. `proof` is the provider's ID token. No script names a group, so letting a new crew in is one row in `crew`. When `sign_in` refuses, what `first_sign_in` made goes again, so a refused person leaves no row. Only groups found in `crew` reach the session; a person's other groups at the company don't.
+
+`session.crews` is a list field. `table/shift.yaml` uses it in a condition:
 
 ```yaml
 invariants:
@@ -64,7 +61,7 @@ invariants:
 
 The condition holds for every read of shifts. Someone in both groups sees both crews' shifts, and an empty list matches nothing.
 
-A provider sends groups only when told to, and this is easy to miss. In `provider/realm/vantage-oidc.json`, the client has:
+A provider sends groups only when told to, and this is easy to miss. In `keycloak/realm.json`, the client has:
 
 ```json
 "protocolMappers": [
@@ -83,13 +80,11 @@ A provider sends groups only when told to, and this is easy to miss. In `provide
 
 With `full.path` on, the claim says where the group is: `/stage-crew`. With it off, `/visitors/stage-crew` and `/stage-crew` would both be sent as `stage-crew`, and people in either would count as stage crew.
 
-The `person` row is made at the first sign-in and found again by `iss` and `sub`. The email plays no part and isn't stored.
-
 ## Good to know
 
-A changed group is noticed at the next sign-in, for the list of crews as well as for entry. An open session goes on until it ends, 8 hours at most. To end access at once, also delete the `person` row: a session without its person is signed out.
+A changed group is noticed at the next sign-in, for the list of crews as well as for entry. An open session goes on until it ends, 8 hours at most. To end access at once, also delete the `person` row: a session without its person is signed out, and the person's method rows go with it.
 
-The host is `groups.localhost` because browsers share cookies between the ports of one host. On plain `localhost`, this app and 01 would sign each other out.
+The app is on `127.0.0.1`, not on a host name of its own: Vantage's provider takes only `127.0.0.1` and `localhost` as this machine (CONCERNS.md C2). Browsers share cookies between the ports of one host, so signing in here can sign you out of another example open on the same host. Run one at a time.
 
 ## What stays yours
 
@@ -97,18 +92,66 @@ The host is `groups.localhost` because browsers share cookies between the ports 
 - Ending open sessions when someone leaves a group.
 - Refreshing the stored name. It is copied at the first sign-in only.
 
+## Before you deploy
+
+- As in [01](../01-sign-in/README.md#before-you-deploy), with the client `groups` and its group mapper at your provider.
+- If you deploy `idp/` too, leave out `idp/api/admin.yaml`: it is a test fixture, and its published token lets anyone put anyone in any group.
+
 ## Provider
 
-`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8102. See the [top README](../../README.md#provider). What differs:
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead:
 
-- The app is on `127.0.0.1`, not `groups.localhost`, so it shares cookies with the other examples again (CONCERNS.md C2).
-- With `idp`, a person's groups for this app are in their grant row for the client `vantage-groups` in `provider/idp/data/directory.db`. Change the row to move someone to another crew.
-- An `idp-mock` gives each person the groups in its API file, and nothing changes them, so the tests that move people between groups are skipped there.
+```sh
+PROVIDER=idp IDP_SERVER=/path/to/enterprise/vantage-server ./start.sh
+```
+
+It serves this example's provider, `idp/`, at http://127.0.0.1:8202. `idp/api/idp.yaml`:
+
+```yaml
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    groups:
+      client_secret: "${secret.oidc_client}"
+      redirect_uris: [http://127.0.0.1:8102/callback, http://localhost:8102/callback]
+  methods:
+    password: { type: password }
+  hook:
+    claims: |
+      #{ groups: person.groups }
+```
+
+Groups belong to the person, as in Keycloak: `groups` is a list column of `idp/table/person.yaml`, seeded in `idp/seeds/person.yaml` (maya `["/stage-crew"]`, omar `["/box-office"]`, noor none). The `claims` hook puts them in every token, as Keycloak's group mapper does. To move someone to another crew, change their `groups` on the provider's admin desk, `idp/api/admin.yaml` on http://127.0.0.1:8302/admin, as the tests do:
+
+```sh
+curl -X PATCH -H 'Authorization: Bearer demo-only-admin-token-never-reuse' \
+  -H 'Content-Type: application/json' -d '{"groups": ["/stage-crew", "/box-office"]}' \
+  http://127.0.0.1:8302/admin/people/maya
+```
+
+The provider keeps everything in memory and starts from the seeds each time, so a restart undoes every change. A method row names the provider it was made at: after switching providers, run `./seed.sh` with the app stopped.
 
 ## Tests
 
-With the app running, set up as in [01](../01-sign-in/README.md#tests) (with another provider, run them with the same `PROVIDER`):
+With the app running, set up as in [01](../01-sign-in/README.md#tests), with the same `PROVIDER`:
 
 ```sh
-pytest tests
+PROVIDER=keycloak pytest tests    # or PROVIDER=idp
 ```
+
+## Reset
+
+With the app stopped, rebuild the database:
+
+```sh
+./seed.sh
+```
+
+Forget changes made in Keycloak (every example's realm):
+
+```sh
+docker compose -f ../../provider/compose.yaml down
+```
+
+The realm comes back on the next `./start.sh` with new ids for its people, so run `./seed.sh` again too: the method rows made at their first sign-in point at the old ids.

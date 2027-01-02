@@ -16,4 +16,4 @@ auth:
       - issuer: "${profile.issuer}"        # ISSUER in start.sh; agents are told to sign in there
         audience: "${profile.mcp_audience}"   # MCP_AUDIENCE in start.sh: only tokens made for this
                                               # address (MCP_URL)
-        resolve: member
+# No `resolve`: the token's account is a row in auth_method (application.yaml), or it is refused.

@@ -3,7 +3,7 @@ import pytest
 
 from browser import APP, Browser
 
-METERS = "http://127.0.0.1:8115"
+METERS = "http://127.0.0.1:8155"
 
 
 @pytest.fixture(scope="session")

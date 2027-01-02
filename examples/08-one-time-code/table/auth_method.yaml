@@ -1,0 +1,15 @@
+# How each person signs in: one row per account at the provider. With one `oidc_provider:`,
+# `kind` is its issuer URL and `subject` the account (the issuer and `sub`). Vantage adds a row
+# at each person's first sign-in; from then on the row finds them.
+datasource: main
+title: Sign-in method
+columns:
+  id: { type: string, flags: [id, auto] }
+  person: { type: string, references: person }
+  kind: { type: string }                    # the issuer
+  subject: { type: string }                 # <iss>|<sub>
+  secret: { type: string, flags: [secret] } # never leaves; unused with a provider
+  enabled: { type: bool }
+  expires_at: { type: int }
+  last_used_at: { type: int }
+  created_at: { type: int }

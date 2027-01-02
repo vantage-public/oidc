@@ -9,12 +9,10 @@ entities:
     methods: [list]
 routes:
   POST /print_label: print_label
-actions: [picker, print_label]
+actions: [print_label]
 auth:
   oidc:
     token: access          # the printer's access token
     trust:
       - issuer: "${profile.issuer}"   # ISSUER in start.sh
-        audience: "${profile.floor_audience}"   # FLOOR_AUDIENCE in start.sh: tokens made for
-                                                # the floor, not for another app
-        resolve: picker
+        audience: floor               # tokens made for the floor, not for another app

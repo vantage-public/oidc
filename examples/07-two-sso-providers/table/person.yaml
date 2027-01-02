@@ -1,10 +1,8 @@
-# Empty at first: `session.sign_up` adds each person at their first sign-in. `iss` names the
-# provider and `sub` their account there. Two people may have the same `email`.
+# Empty at first: session.hook.first_sign_in adds each person at their first sign-in, and an
+# auth_method row for their account. Two people may have the same `email`.
 datasource: main
 title: Person
 columns:
   id: { type: string, flags: [id] }
   name: { type: string, flags: [title] }
   email: { type: string }
-  iss: { type: string }
-  sub: { type: string }

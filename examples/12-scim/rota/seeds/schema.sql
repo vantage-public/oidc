@@ -1,9 +1,21 @@
+-- Vantage chooses no ids for people and methods here, so the database does.
 CREATE TABLE person (
-  id   TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  iss  TEXT NOT NULL,
-  sub  TEXT NOT NULL,
-  UNIQUE (iss, sub)                  -- one account at the provider is one person
+  id   TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  name TEXT NOT NULL
+);
+
+CREATE TABLE auth_method (
+  id           TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  person       TEXT NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL,
+  subject      TEXT,
+  secret       TEXT,
+  enabled      BOOLEAN NOT NULL DEFAULT 1,
+  expires_at   INTEGER,
+  last_used_at INTEGER,
+  created_at   INTEGER,
+  email        TEXT,
+  UNIQUE (kind, subject)             -- one account at the provider is one cook
 );
 
 CREATE TABLE session (

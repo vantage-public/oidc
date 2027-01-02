@@ -1,0 +1,5 @@
+# Each person's password is `demo`: the Argon2id hash below. Seed files are the trusted way to
+# write a `secret`; no page or API can. HR's hires set their own password from their invite.
+- { id: m-maya, person: maya, kind: password, subject: maya, enabled: true, created_at: 1767225600, secret: "$argon2id$v=19$m=19456,t=2,p=1$okzZCEgSSxqYfn9k47jV5Q$4svea0Ykq9o44rKT9NLDhUUZnQaSU71yRq+VhsUyAdY" }
+- { id: m-omar, person: omar, kind: password, subject: omar, enabled: true, created_at: 1767225600, secret: "$argon2id$v=19$m=19456,t=2,p=1$okzZCEgSSxqYfn9k47jV5Q$4svea0Ykq9o44rKT9NLDhUUZnQaSU71yRq+VhsUyAdY" }
+- { id: m-sara, person: sara, kind: password, subject: sara, enabled: true, created_at: 1767225600, secret: "$argon2id$v=19$m=19456,t=2,p=1$okzZCEgSSxqYfn9k47jV5Q$4svea0Ykq9o44rKT9NLDhUUZnQaSU71yRq+VhsUyAdY" }

@@ -8,16 +8,19 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import httpx
 import pytest
 
-from phone import USER_AGENT, Phone, pages
+from desk import DESK
+from phone import PROVIDER, Phone, pages
 from printer import FLOOR, Refused
 
 PRINTER = Path(__file__).parent.parent / "printer.py"
-DESK_ONLY = "the device desk runs beside Vantage's full provider only (CONCERNS.md C17)"
+# Keycloak's console stands in for the desk there.
+desk_only = pytest.mark.skipif(pages.PROVIDER != "idp", reason="the device desk is part of idp/")
 
 
 def claims(jwt: str) -> dict:
@@ -62,7 +65,7 @@ def test_a_restarted_printer_is_still_signed_in(printer):
     run = subprocess.run([sys.executable, str(PRINTER), "7302-A", "F-02", "1"],
                          capture_output=True, text=True, timeout=30,
                          env=os.environ | {"PRINTER_STATE": str(maya.state_file),
-                                           "ISSUER": pages.issuer("vantage-oidc")})
+                                           "ISSUER": PROVIDER.issuer})
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == "1 x 7302-A from F-02, picked by Maya Lind"
     assert "enter" not in run.stdout + run.stderr
@@ -78,14 +81,14 @@ def test_a_denied_code_signs_nobody_in(printer):
 def test_someone_who_doesnt_pick_gets_no_label(printer):
     noor = printer("noor")
     printed = noor.print_label("4411-B", "C-14", 1)
-    # A plain 401: over REST the floor doesn't pass on why `picker` refused (CONCERNS.md C19).
+    # A plain 401: over REST the floor doesn't pass on why first_sign_in refused (CONCERNS.md C19).
     assert printed.status_code == 401
     assert printed.json()["detail"] == "invalid credentials"
     assert noor.state_file.exists(), "the sign-in itself worked"
 
 
-@pages.runs_on("idp", "idp-mock", why="Keycloak's code page doesn't take a typed code here "
-               "(see the README), and its limit on wrong codes is its own")
+@pytest.mark.skipif(pages.PROVIDER != "idp", reason="Keycloak's code page doesn't take a typed "
+                    "code here (see the README), and its limit on wrong codes is its own")
 def test_five_wrong_codes_lock_the_person_out(printer):
     code = printer(None).ask_for_code()
     phone = Phone("ines")
@@ -101,19 +104,42 @@ def test_five_wrong_codes_lock_the_person_out(printer):
     assert answer.status_code == 429 and "Too many attempts" in answer.text
 
 
-@pages.runs_on("idp", why=DESK_ONLY)
+def printer_row(desk, printer) -> dict | None:
+    """The desk's row for `printer`: the device row whose `subject` is its offline session."""
+    listed = desk.printers()
+    assert listed.status_code == 200, listed.text
+    osid = claims(printer._access)["osid"]
+    return next((p for p in listed.json()["data"] if p["subject"] == osid), None)
+
+
+@desk_only
+def test_the_approval_is_a_device_row_that_slides(printer, desk):
+    maya = printer("maya")
+    maya.sign_in()
+    row = printer_row(desk("maya"), maya)
+    assert row and row["person"] == "maya" and row["kind"] == "device"
+    assert row["app"] == "label-printer"
+    # The `setup` hook gave it 30 days; each refresh, the `use` hook, 30 days from then.
+    assert abs(row["expires_at"] - (row["created_at"] + 30 * 86400)) < 60
+    time.sleep(1.1)                        # the times are in whole seconds
+    maya._access = None
+    maya.access_token()                    # a refresh
+    again = printer_row(desk("maya"), maya)
+    assert again["id"] == row["id"] and again["last_used_at"] is not None
+    assert again["last_used_at"] > (row["last_used_at"] or 0), (row, again)
+    assert again["expires_at"] > row["expires_at"], "30 days from the refresh, not the approval"
+
+
+@desk_only
 def test_a_supervisor_sees_the_printer_and_forgets_it(printer, desk):
     maya = printer("maya")
     maya.sign_in()
     omar = desk("omar")
-    listed = omar.printers()
-    assert listed.status_code == 200, listed.text
-    [mine] = [p for p in listed.json()["printers"] if p["id"] == claims(maya._access)["osid"]]
-    assert mine["person"] == "Maya Lind"
-    assert mine["approved_on"] == USER_AGENT       # Maya's phone, not the printer (C18)
+    mine = printer_row(omar, maya)
+    assert mine and mine["person"] == "maya"
 
-    assert omar.forget(mine["id"]).json() == {"forgotten": "Maya Lind"}
-    assert mine["id"] not in {p["id"] for p in omar.printers().json()["printers"]}
+    assert omar.forget(mine["id"]).status_code in (200, 204)
+    assert printer_row(omar, maya) is None
     # The printer restarts: its refresh token is dead, so it shows a new code, and Maya
     # approves it again.
     again = printer("maya")
@@ -122,15 +148,32 @@ def test_a_supervisor_sees_the_printer_and_forgets_it(printer, desk):
     assert "enter" in again.shown[1]
 
 
-@pages.runs_on("idp", why=DESK_ONLY)
-def test_only_a_supervisor_gets_into_the_desk(printer, desk):
-    refused = desk("maya").printers()     # Maya is a `member` of the desk, not a supervisor
-    assert refused.status_code == 401     # with no reason given (C19)
-    # A printer's token is for the floor, not for the desk.
+@desk_only
+def test_at_the_desk_a_picker_sees_only_their_own(printer, desk):
+    # Noor's (not Ines's: test_five_wrong_codes_lock_the_person_out may have locked her out).
+    noor = printer("noor")
+    noor.sign_in()
+    maya = desk("maya")
+    assert printer_row(maya, noor) is None, "not Noor's printer"
+    assert all(p["person"] == "maya" for p in maya.printers().json()["data"])
+    row = printer_row(desk("omar"), noor)
+    assert row, "a supervisor sees it"
+    # Nor can Maya forget it.
+    assert maya.forget(row["id"]).status_code == 404
+    # No password rows, nor secrets, whoever asks and however: with no filter at all, the
+    # table's rule (`kind` = device) is all that keeps the passwords out.
+    omar = desk("omar")
+    everything = omar._call("GET", "/printers")
+    assert everything.status_code == 200, everything.text
+    rows = everything.json()["data"]
+    assert rows and all(p["kind"] == "device" and "secret" not in p for p in rows)
+    passwords = omar._call("GET", "/printers", params={"kind": "password"})
+    assert passwords.status_code == 200 and passwords.json()["data"] == [], passwords.text
+
+
+@desk_only
+def test_a_printers_token_doesnt_open_the_desk(printer):
     maya = printer("maya")
-    answer = httpx.get("http://127.0.0.1:8199/printers", timeout=10,
+    answer = httpx.get(f"{DESK}/printers", timeout=10,
                        headers={"Authorization": f"Bearer {maya.access_token()}"})
-    assert answer.status_code == 401
-    unknown = desk("omar").forget("no-such-printer")
-    assert unknown.status_code == 422 and unknown.json()["detail"] == \
-        "No printer is signed in with that id."
+    assert answer.status_code == 401, "its token is for the floor, not for the desk"

@@ -1,8 +1,6 @@
-# The people who pick on this floor. `iss` and `sub` name their account at the provider.
+# The people who pick on this floor. Their accounts at the provider are rows in auth_method.
 datasource: main
 title: Picker
 columns:
   id: { type: string, flags: [id] }
   name: { type: string, flags: [title] }
-  iss: { type: string }
-  sub: { type: string }

@@ -1,10 +1,21 @@
 CREATE TABLE person (
   id    TEXT PRIMARY KEY,
   name  TEXT NOT NULL,
-  email TEXT,                      -- to show, not to recognise anyone by
-  iss   TEXT NOT NULL,
-  sub   TEXT NOT NULL,
-  UNIQUE (iss, sub)                -- one account at one provider is one person
+  email TEXT                       -- to show, not to recognise anyone by
+);
+
+-- One row per account at a branch's provider. Vantage chooses no ids here, so the database does.
+CREATE TABLE auth_method (
+  id           TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  person       TEXT NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL,      -- emea or america
+  subject      TEXT,
+  secret       TEXT,
+  enabled      BOOLEAN NOT NULL DEFAULT 1,
+  expires_at   INTEGER,
+  last_used_at INTEGER,
+  created_at   INTEGER,
+  UNIQUE (kind, subject)           -- one account at one provider is one person
 );
 
 CREATE TABLE session (

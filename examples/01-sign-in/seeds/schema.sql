@@ -2,16 +2,22 @@ CREATE TABLE person (
   id    TEXT PRIMARY KEY,
   name  TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,      -- lowercase
-  role  TEXT NOT NULL DEFAULT 'member',
-  iss   TEXT,
-  sub   TEXT,
-  UNIQUE (iss, sub)                -- one account at the provider is one person
+  role  TEXT NOT NULL DEFAULT 'member'
 );
 
-CREATE TABLE invite (
-  id        TEXT PRIMARY KEY,
-  email     TEXT NOT NULL UNIQUE,  -- lowercase
-  person_id TEXT NOT NULL REFERENCES person(id)
+-- One row per way a person signs in. Vantage chooses no ids here, so the database does.
+CREATE TABLE auth_method (
+  id           TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  person       TEXT NOT NULL REFERENCES person(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL,
+  subject      TEXT,               -- NULL while the invite waits
+  secret       TEXT,
+  enabled      BOOLEAN NOT NULL DEFAULT 1,
+  expires_at   INTEGER,
+  last_used_at INTEGER,
+  created_at   INTEGER,
+  email        TEXT,               -- lowercase
+  UNIQUE (kind, subject)           -- one account at the provider is one person
 );
 
 CREATE TABLE session (

@@ -9,18 +9,19 @@ import sys
 import time
 from html import unescape
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 from uuid import uuid4
 
 import httpx
 from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "provider"))
+EXAMPLE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(EXAMPLE.parents[1] / "provider"))
 import pages  # noqa: E402
 
 APP = "http://127.0.0.1:8104"
-REALM = pages.issuer("vantage-oidc")
+PROVIDER = pages.Provider(EXAMPLE, 4)
 SESSION_COOKIE = "vantage_session"
 
 
@@ -41,7 +42,7 @@ class Browser:
             answer = self.http.request(method, urljoin(APP, url), **kw)
             if answer.status_code != 429:
                 break
-            time.sleep(float(answer.headers["retry-after"]))
+            time.sleep(float(answer.headers.get("retry-after", "1")))
         # Keycloak marks its cookies `Secure`. A browser sends those to http://localhost too;
         # Python's cookie jar wouldn't.
         for cookie in self.http.cookies.jar:
@@ -61,7 +62,7 @@ class Browser:
 
     def fill_in(self, form_page: httpx.Response, username: str) -> httpx.Response:
         """Sign in on the provider's page as `username`, up to its redirect back to the app."""
-        return pages.fill_in(self, form_page, username, "vantage-oidc")
+        return PROVIDER.fill_in(self, form_page, username)
 
     def restart_login(self, form_page: httpx.Response) -> httpx.Response:
         """Press "Restart login" beside the name Keycloak remembers, to sign in as someone else."""
@@ -121,6 +122,13 @@ class Socket:
                 self.ws.recv(timeout=4)
         except ConnectionClosed as closed:
             return closed.rcvd.code, closed.rcvd.reason
+
+
+def signed_in_at_provider(browser: Browser) -> bool:
+    """Whether the browser still has a session at the Vantage provider: its `idp_sso` cookie."""
+    host = urlsplit(PROVIDER.issuer).hostname
+    return any(c.name == "idp_sso" and c.value and host in c.domain
+               for c in browser.http.cookies.jar)
 
 
 def asks_for(form_page: httpx.Response) -> set[str]:

@@ -8,6 +8,6 @@ entities:
     actions: { take: take_bag }   # POST /coffees/{id}/take
 routes:
   GET /me: me
-actions: [sign_in, me, take_bag]
+actions: [me, take_bag]
 auth:
-  session: { sign_in: [sign_in], login: true }
+  session: { login: true }  # session.methods in application.yaml decides who gets in

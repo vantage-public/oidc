@@ -1,0 +1,13 @@
+kind: rest
+path: /api                 # /api/login, /api/callback, /api/logout and /api/step-up/{id}
+entities:
+  - name: payouts          # GET /api/payouts
+    observe: payout
+    params: { columns: [id, payee, amount, approved_by, approved_at, approved_acr], default_sort: id }
+    methods: [list]
+    actions: { approve: approve }   # POST /api/payouts/{id}/approve
+routes:
+  GET /me: me
+actions: [me, approve]
+auth:
+  session: { login: true }  # step_up: needs a browser sign-in on the API

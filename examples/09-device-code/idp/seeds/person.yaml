@@ -1,0 +1,6 @@
+# The same people as ../../keycloak/realm.json. Maya and Ines pick on the floor, Noor works in
+# the office, Omar supervises.
+- { id: maya, email: maya@example.com, name: Maya Lind, active: true, email_verified: true, preferred_username: maya, supervisor: false }
+- { id: ines, email: ines@example.com, name: Ines Duarte, active: true, email_verified: true, preferred_username: ines, supervisor: false }
+- { id: noor, email: noor@example.com, name: Noor Visser, active: true, email_verified: true, preferred_username: noor, supervisor: false }
+- { id: omar, email: omar@example.com, name: Omar Haddad, active: true, email_verified: true, preferred_username: omar, supervisor: true }

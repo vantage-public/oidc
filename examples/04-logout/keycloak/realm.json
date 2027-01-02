@@ -1,0 +1,56 @@
+{
+  "realm": "04-logout",
+  "displayName": "Demo provider",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "front-desk",
+      "name": "04 Logout",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "demo-only-front-desk-client-secret-never-reuse",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://127.0.0.1:8104/v1/callback"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:8104/",
+        "backchannel.logout.url": "http://host.docker.internal:8104/v1/backchannel-logout",
+        "backchannel.logout.session.required": "true"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "maya",
+      "email": "maya@example.com",
+      "emailVerified": true,
+      "firstName": "Maya",
+      "lastName": "Lind",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    },
+    {
+      "username": "omar",
+      "email": "omar@example.com",
+      "emailVerified": true,
+      "firstName": "Omar",
+      "lastName": "Haddad",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    },
+    {
+      "username": "noor",
+      "email": "noor@example.com",
+      "emailVerified": true,
+      "firstName": "Noor",
+      "lastName": "Visser",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "realm": "07-two-sso-providers-emea",
+  "displayName": "EMEA branch",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "equipment",
+      "name": "07 Two SSO providers",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "demo-only-emea-client-secret-never-reuse",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8107/callback/emea",
+        "http://127.0.0.1:8107/callback/emea"
+      ],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ],
+  "users": [
+    {
+      "username": "maya",
+      "email": "maya@example.com",
+      "emailVerified": true,
+      "firstName": "Maya",
+      "lastName": "Lind",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    },
+    {
+      "username": "noor",
+      "email": "noor@example.com",
+      "emailVerified": true,
+      "firstName": "Noor",
+      "lastName": "Visser",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    }
+  ]
+}

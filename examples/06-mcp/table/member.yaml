@@ -1,8 +1,6 @@
-# `iss` and `sub` name the member's account at the provider.
+# The library's members. Which account at the provider is whose is in auth_method, not here.
 datasource: main
 title: Member
 columns:
   id: { type: string, flags: [id] }
   name: { type: string, flags: [title] }
-  iss: { type: string }
-  sub: { type: string }

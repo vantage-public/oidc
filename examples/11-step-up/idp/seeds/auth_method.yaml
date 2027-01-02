@@ -1,0 +1,16 @@
+# Each person's password is `demo`: the Argon2id hash below. Seed files are the trusted way to
+# write a `secret`; no page or API can.
+#
+# m-priya-otp is Priya's phone: the otpauth:// URI below, sealed with the demo key secret
+# (SECRET_IDP_KEYS in ../../../provider/provider.sh) to this row's id and person, as the
+# provider seals a phone set up at /setup/<id>. Its key is `demo-only-priya-phone-key`, the one
+# tests/browser.py and keycloak/realm.json have:
+#   otpauth://totp/Payouts%3Apriya%40example.com?secret=MRSW23ZNN5XGY6JNOBZGS6LBFVYGQ33OMUWWWZLZ&issuer=Payouts&algorithm=SHA1&digits=6&period=30
+# m-omar-otp is Omar's phone, the same way, with the key `demo-only-omar-phone-key`:
+#   otpauth://totp/Payouts%3Aomar%40example.com?secret=MRSW23ZNN5XGY6JNN5WWC4RNOBUG63TFFVVWK6I&issuer=Payouts&algorithm=SHA1&digits=6&period=30
+# A row sealed with another secret, or moved to another id or person, doesn't open.
+- { id: m-priya, person: priya, kind: password, subject: priya, enabled: true, created_at: 1767225600, secret: "$argon2id$v=19$m=19456,t=2,p=1$okzZCEgSSxqYfn9k47jV5Q$4svea0Ykq9o44rKT9NLDhUUZnQaSU71yRq+VhsUyAdY" }
+- { id: m-priya-otp, person: priya, kind: otp, subject: "Payouts:priya@example.com", enabled: true, created_at: 1767225600, secret: "NdgSOkmX1WVnaTIt2sRu6qjHSVvVxOPubFPJDUCRCnjZgFV0-MQlmD7Rua6oTaqV7dAAxOf3ABg25NueL29pkOOmYSkQA8YZJuS0XghEiC0cWBKk2SFbNYAZu3Kcjw4FNbZ7W9yCIE9n_vNCMZzRCrCfKaKiwzCBE3ilKUfyVHvBAXqx_uKy51zbgeeKsrE54tCFbxwpofdWShO7YDRYOXRQDgfBDOKfgw" }
+- { id: m-maya, person: maya, kind: password, subject: maya, enabled: true, created_at: 1767225600, secret: "$argon2id$v=19$m=19456,t=2,p=1$okzZCEgSSxqYfn9k47jV5Q$4svea0Ykq9o44rKT9NLDhUUZnQaSU71yRq+VhsUyAdY" }
+- { id: m-omar-otp, person: omar, kind: otp, subject: "Payouts:omar@example.com", enabled: true, created_at: 1767225600, secret: "QlQRlnDHety8J49iYPa9au-ZEcNh2x2veFT4anSy2iaPOytzQew_l1cLk4eXQSc7keEstwbu_nAW_CGgRHgS3XncYsF_veCUchj5zxenQF9fmmvwf5DyKftUv4XmL8ImTZV_3YDRTvxvzhz0qRQTp3RxJW9iNJUu7G2xBI7JXW2sWkmvf26D0LnLmav4gbsG_MYA3bdf50aR6lyY2Y_LQcqcmAbEtGU" }
+- { id: m-omar, person: omar, kind: password, subject: omar, enabled: true, created_at: 1767225600, secret: "$argon2id$v=19$m=19456,t=2,p=1$okzZCEgSSxqYfn9k47jV5Q$4svea0Ykq9o44rKT9NLDhUUZnQaSU71yRq+VhsUyAdY" }

@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from browser import APP, Browser, pages
+from browser import APP, PROVIDERS, Browser
 
 DATABASE = Path(__file__).parent.parent / "data" / "app.db"
 
@@ -45,7 +45,7 @@ def take(browser: Browser, item: str) -> httpx.Response:
 def test_each_branch_has_its_own_sign_in(browser):
     for branch in ("emea", "america"):
         form = browser.follow(browser.get(f"/login/{branch}"))
-        assert pages.at_sign_in(form, branch), form.url
+        assert PROVIDERS[branch].at_sign_in(form), form.url
     unnamed = browser.get("/login")
     assert unnamed.status_code == 400 and "emea" in unnamed.text and "america" in unnamed.text
 
@@ -66,9 +66,9 @@ def test_people_see_and_take_only_what_is_at_their_branch(browser):
 
 def test_an_account_works_at_its_own_branch_only(browser):
     refused = browser.sign_in("maya", "america")
-    # Keycloak shows its form again; the Vantage provider doesn't list Maya, and answers a pick
-    # of her with an error page.
-    assert pages.at_provider(refused.url, "america"), "still at the provider"
+    # America's provider has no Maya: Keycloak and the Vantage provider both show their form
+    # again, as for a wrong password.
+    assert PROVIDERS["america"].at_sign_in(refused), "still at the provider"
     assert browser.api("/me").status_code == 401
     browser.sign_in("maya", "emea")
     assert browser.api("/me").json()["branch"] == "emea"
@@ -76,7 +76,22 @@ def test_an_account_works_at_its_own_branch_only(browser):
 
 def test_an_answer_from_one_provider_is_refused_at_the_others_callback(browser):
     form = browser.follow(browser.get("/login/america"))
-    back = browser.follow(browser.fill_in(form, "omar"), stop_at=f"{APP}/callback/america")
+    back = browser.follow(browser.fill_in(form, "omar", "america"), stop_at=f"{APP}/callback/america")
     moved = back.headers["location"].replace("/callback/america", "/callback/emea")
     assert browser.get(moved).status_code == 400
     assert browser.api("/me").status_code == 401
+
+
+def test_the_account_finds_the_person_not_the_email(browser):
+    """The first sign-in makes a person and a row for the account (kind emea); the next finds
+    the same person through that row."""
+    browser.sign_in("noor", "emea")
+    first = browser.api("/me").json()
+    later = Browser()
+    later.sign_in("noor", "emea")
+    assert later.api("/me").json()["id"] == first["id"]
+    with database() as db:
+        rows = db.execute("SELECT kind, subject FROM auth_method WHERE person = ?",
+                          (first["id"],)).fetchall()
+    [(kind, subject)] = rows
+    assert kind == "emea" and subject.startswith(f"{PROVIDERS['emea'].issuer}|")

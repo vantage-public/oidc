@@ -1,0 +1,120 @@
+{
+  "realm": "09-device-code",
+  "displayName": "Warehouse sign-in",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "label-printer",
+      "name": "09 Label printer",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "basic",
+        "profile"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "true",
+        "access.token.lifespan": "120"
+      },
+      "protocolMappers": [
+        {
+          "name": "floor",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "floor",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "09d1f0a5-2c1e-4a53-9a0e-2f6b7c0d1a01",
+      "username": "maya",
+      "email": "maya@example.com",
+      "emailVerified": true,
+      "firstName": "Maya",
+      "lastName": "Lind",
+      "enabled": true,
+      "realmRoles": [
+        "offline_access"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "09d1f0a5-2c1e-4a53-9a0e-2f6b7c0d1a02",
+      "username": "ines",
+      "email": "ines@example.com",
+      "emailVerified": true,
+      "firstName": "Ines",
+      "lastName": "Duarte",
+      "enabled": true,
+      "realmRoles": [
+        "offline_access"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "09d1f0a5-2c1e-4a53-9a0e-2f6b7c0d1a03",
+      "username": "noor",
+      "email": "noor@example.com",
+      "emailVerified": true,
+      "firstName": "Noor",
+      "lastName": "Visser",
+      "enabled": true,
+      "realmRoles": [
+        "offline_access"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "09d1f0a5-2c1e-4a53-9a0e-2f6b7c0d1a04",
+      "username": "omar",
+      "email": "omar@example.com",
+      "emailVerified": true,
+      "firstName": "Omar",
+      "lastName": "Haddad",
+      "enabled": true,
+      "realmRoles": [
+        "offline_access"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

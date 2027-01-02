@@ -1,0 +1,78 @@
+{
+  "realm": "03-roles",
+  "displayName": "Demo provider",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "roastery",
+      "name": "03 Roles",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "demo-only-roastery-client-secret-never-reuse",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:8103/callback",
+        "http://localhost:8103/callback"
+      ],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocolMappers": [
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "roastery",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "client": {
+      "roastery": [
+        { "name": "buyer", "description": "Sees what the coffee costs" },
+        { "name": "roaster", "description": "Takes bags out of the stock" }
+      ]
+    }
+  },
+  "users": [
+    {
+      "username": "maya",
+      "email": "maya@example.com",
+      "emailVerified": true,
+      "firstName": "Maya",
+      "lastName": "Lind",
+      "enabled": true,
+      "clientRoles": { "roastery": ["roaster"] },
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    },
+    {
+      "username": "omar",
+      "email": "omar@example.com",
+      "emailVerified": true,
+      "firstName": "Omar",
+      "lastName": "Haddad",
+      "enabled": true,
+      "clientRoles": { "roastery": ["buyer"] },
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    },
+    {
+      "username": "noor",
+      "email": "noor@example.com",
+      "emailVerified": true,
+      "firstName": "Noor",
+      "lastName": "Visser",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "demo", "temporary": false }]
+    }
+  ]
+}

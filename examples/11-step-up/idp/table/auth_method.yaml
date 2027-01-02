@@ -1,0 +1,16 @@
+# How each person signs in: a `password` row each, and Maya an `otp` row too, her phone.
+# A password row's `subject` is what they type as their login (here the username, as at
+# Keycloak; matched lower-cased), its `secret` the Argon2id hash of the password. An otp row's
+# `subject` is the phone's label, its `secret` the phone's otpauth:// URI, sealed.
+datasource: memory
+title: Sign-in method
+columns:
+  id: { type: string, flags: [id, auto] }
+  person: { type: string, references: person }
+  kind: { type: string }
+  subject: { type: string }
+  secret: { type: string }       # no flag here: the provider flags it `secret` (a memory datasource can't)
+  enabled: { type: bool }
+  expires_at: { type: int }
+  last_used_at: { type: int }
+  created_at: { type: int }

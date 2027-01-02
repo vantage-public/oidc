@@ -1,4 +1,4 @@
-# One row per signed-in console. `sign_in` gives the username, Vantage writes the rest.
+# One row per signed-in console. Vantage writes it all; `username` comes from the ID token.
 datasource: main
 title: Session
 columns:

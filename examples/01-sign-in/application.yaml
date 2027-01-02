@@ -1,10 +1,12 @@
-oidc_provider:
-  issuer: "${profile.issuer}"              # ISSUER in start.sh
-  client_id: sign-in
-  client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in start.sh
+oidc_providers:
+  login:                                     # the `kind` of its rows in auth_method
+    issuer: "${profile.issuer}"              # ISSUER in start.sh
+    client_id: sign-in
+    client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in start.sh
 session:
   table: session
   identity: person
+  methods: auth_method                       # who signs in as whom: one row per account
   fields:
-    person_id: {}
-    role: {}
+    person_id: {}                            # who it is: filled at every sign-in
+    role: { from: person.role }              # copied at sign-in: a change applies from the next

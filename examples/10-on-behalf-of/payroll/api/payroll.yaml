@@ -1,14 +1,14 @@
 kind: rest
-path: /payroll            # http://127.0.0.1:8111/payroll, PAYROLL_URL in ../start.sh: the
+path: /payroll            # http://127.0.0.1:8410/payroll, PAYROLL_URL in ../start.sh: the
                           # `resource` apps ask tokens for. With no path, the provider would
-                          # write `http://127.0.0.1:8111/` into `aud` (CONCERNS.md C24).
+                          # write `http://127.0.0.1:8410/` into `aud` (CONCERNS.md C24).
 description: >
   Payroll: reimbursements for the person an app acts for, and the night's totals for the
   reconciliation. Every call is in the audit log, with the app that made it.
 routes:
   POST /reimburse: reimburse
   GET /totals: totals
-actions: [caller, reimburse, totals]
+actions: [reimburse, totals]    # `caller` is the `resolve` below: it need not be listed
 auth:
   oidc:
     token: access

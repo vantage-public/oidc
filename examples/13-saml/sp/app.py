@@ -3,7 +3,7 @@ handbook). It sends people to the identity provider with an AuthnRequest, and ta
 only with a Response the provider signed, for this service, in answer to a request this
 browser made.
 
-    python3 sp/app.py        # the wiki at http://127.0.0.1:8115
+    python3 sp/app.py        # the wiki at http://127.0.0.1:8113
 
 SP_URL is the service's address (its entity id is SP_URL/saml/metadata), SP_NAME its name,
 IDP_METADATA the provider's SAML metadata, which says where to send people and which
@@ -29,9 +29,9 @@ from lxml import etree
 from signxml import SignatureConfiguration, XMLVerifier
 from signxml.exceptions import InvalidInput, InvalidSignature
 
-HERE = os.environ.get("SP_URL", "http://127.0.0.1:8115")
+HERE = os.environ.get("SP_URL", "http://127.0.0.1:8113")
 NAME = os.environ.get("SP_NAME", "Team wiki")
-IDP_METADATA = os.environ.get("IDP_METADATA", "http://127.0.0.1:8191/saml/metadata")
+IDP_METADATA = os.environ.get("IDP_METADATA", "http://127.0.0.1:8213/saml/metadata")
 ENTITY, ACS = f"{HERE}/saml/metadata", f"{HERE}/saml/acs"
 PENDING_FOR = 600                 # seconds a sign-in may take
 SESSION_FOR, IDLE_FOR = 8 * 3600, 30 * 60

@@ -1,0 +1,13 @@
+# How each of America's people signs in, as in emea_auth_method.yaml.
+datasource: memory
+title: America sign-in method
+columns:
+  id: { type: string, flags: [id, auto] }
+  person: { type: string, references: america_person }
+  kind: { type: string }
+  subject: { type: string }
+  secret: { type: string }       # no flag here: the provider flags it `secret` (a memory datasource can't)
+  enabled: { type: bool }
+  expires_at: { type: int }
+  last_used_at: { type: int }
+  created_at: { type: int }

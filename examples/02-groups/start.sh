@@ -1,19 +1,15 @@
 #!/usr/bin/env sh
-# Start the provider, then the app at http://groups.localhost:8102. VANTAGE_SERVER names the
-# vantage-server binary when it isn't the one on the PATH. The host name is the app's own
-# because browsers share cookies between the ports of one host: on `localhost`, signing in
-# here would sign you out of another example. PROVIDER picks the provider: keycloak (the
-# default), idp or idp-mock; with the last two the app is at http://127.0.0.1:8102 (see
-# ../../provider/provider.sh).
+# Start the provider, then the app at http://127.0.0.1:8102, until Ctrl-C. PROVIDER picks the
+# provider: keycloak (the default, realm keycloak/realm.json) or idp (Vantage's, idp/, on 8202).
+# VANTAGE_SERVER names the vantage-server for the app, IDP_SERVER the Enterprise one for idp/,
+# when they aren't `vantage-server` on the PATH (see ../../provider/provider.sh).
 set -eu
 cd "$(dirname "$0")"
+# The demo secret, in keycloak/realm.json and idp/api/idp.yaml alike. A deployment sets its own,
+# from its secret store.
+export SECRET_OIDC_CLIENT="${SECRET_OIDC_CLIENT:-demo-only-groups-client-secret-never-reuse}"
 . ../../provider/provider.sh
-provider_up
+provider_start 02 --api admin=127.0.0.1:8302   # idp: its admin desk, idp/api/admin.yaml
 [ -f data/app.db ] || ./seed.sh
 
-export ISSUER="${ISSUER:-$(issuer vantage-oidc)}"
-# The demo secret from provider/realm/vantage-oidc.json. A deployment sets its own, from its
-# secret store. Vantage's provider ignores it: this app is a public client there.
-export SECRET_OIDC_CLIENT="${SECRET_OIDC_CLIENT:-demo-only-groups-client-secret-never-reuse}"
-
-exec "${VANTAGE_SERVER:-vantage-server}" --localhost --port 8102 --static web
+app_run --localhost --port 8102 --static web

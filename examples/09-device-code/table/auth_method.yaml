@@ -1,0 +1,15 @@
+# Which account at the provider is which picker: one row each. For a token from `trust:`,
+# `kind` is the token's issuer and `subject` the account (the issuer and `sub`). seed.sh writes
+# them for the provider PROVIDER names.
+datasource: main
+title: Sign-in method
+columns:
+  id: { type: string, flags: [id, auto] }
+  person: { type: string, references: picker }
+  kind: { type: string }                    # the issuer
+  subject: { type: string }                 # <iss>|<sub>
+  secret: { type: string, flags: [secret] } # never leaves; unused with a provider
+  enabled: { type: bool }
+  expires_at: { type: int }
+  last_used_at: { type: int }
+  created_at: { type: int }

@@ -1,5 +1,5 @@
-"""A browser as far as signing in needs one: cookies, redirects one at a time, Keycloak's forms
-(or the Vantage provider's pages: see provider/pages.py). And Maya's phone."""
+"""A browser as far as signing in needs one: cookies, redirects one at a time, the provider's
+pages (Keycloak's forms, or the Vantage provider's: see provider/pages.py). And Maya's phone."""
 
 from __future__ import annotations
 
@@ -13,12 +13,12 @@ from urllib.parse import urljoin
 
 import httpx
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "provider"))
+EXAMPLE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(EXAMPLE.parents[1] / "provider"))
 import pages  # noqa: E402
 
-APP = pages.app("http://safe.localhost:8108")
-PROVIDER = pages.KEYCLOAK
-PASSWORD = pages.PASSWORD
+APP = "http://localhost:8108"
+PROVIDER = pages.Provider(EXAMPLE, 8)
 PHONE_KEY = b"demo-only-phone-key"      # as in web/phone.html
 
 
@@ -47,7 +47,7 @@ class Browser:
             answer = self.http.request(method, urljoin(APP, url), **kw)
             if answer.status_code != 429:
                 break
-            time.sleep(float(answer.headers["retry-after"]))
+            time.sleep(float(answer.headers.get("retry-after", "1")))
         # Keycloak marks its cookies `Secure`. A browser sends those to http://localhost too;
         # Python's cookie jar wouldn't.
         for cookie in self.http.cookies.jar:
@@ -67,14 +67,17 @@ class Browser:
         return self.send_password(self.follow(self.get("/api/login")), username)
 
     def send_password(self, form: httpx.Response, username: str) -> httpx.Response:
-        if pages.PROVIDER != "keycloak":
-            # No password there: a pick on the provider's page (see the README).
-            return self.follow(pages.fill_in(self, form, username, "safe"))
-        assert str(form.url).startswith(f"{PROVIDER}/realms/"), f"not the provider's form: {form.url}"
-        return self.follow(self.post(form_action(form.text), data={"username": username, "password": PASSWORD}))
+        return self.follow(PROVIDER.fill_in(self, form, username))
 
     def enter_code(self, form: httpx.Response, code: str) -> httpx.Response:
-        return self.follow(self.post(form_action(form.text), data={"otp": code}))
+        """The code on the provider's form: the app's page after it, or the form again."""
+        if pages.PROVIDER == "keycloak":
+            return self.follow(self.post(form_action(form.text), data={"otp": code}))
+        [(action, hidden)] = [(a, h) for a, h in pages.forms(form.text)
+                              if a.endswith("/authorize/require")]
+        answer = self.post(urljoin(str(form.url), action), data={**hidden, "code": code},
+                           headers={"Origin": PROVIDER.issuer})
+        return self.follow(PROVIDER.through(self, answer))
 
     def api(self, path: str) -> httpx.Response:
         """A read as the page's script makes it."""
@@ -85,7 +88,14 @@ class Browser:
 
 
 def asks_for_a_code(page: httpx.Response) -> bool:
-    return str(page.url).startswith(PROVIDER) and 'name="otp"' in page.text
+    """Whether `page` is the provider's form for the code: Keycloak's, or the step the Vantage
+    provider's `sign_in` hook asked for with require("otp")."""
+    if not PROVIDER.at_provider(page.url):
+        return False
+    if pages.PROVIDER == "keycloak":
+        return 'name="otp"' in page.text
+    return 'name="code"' in page.text and any(
+        a.endswith("/authorize/require") for a, _ in pages.forms(page.text))
 
 
 def form_action(page: str) -> str:

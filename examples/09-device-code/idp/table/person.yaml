@@ -1,0 +1,15 @@
+# The people the provider knows. Their `id` is the `sub` apps see. A supervisor sees everyone's
+# printers at the desk.
+datasource: memory
+title: Person
+columns:
+  id: { type: string, flags: [id] }
+  email: { type: string }
+  name: { type: string, flags: [title] }
+  active: { type: bool }
+  email_verified: { type: bool }
+  preferred_username: { type: string }
+  supervisor: { type: bool }
+invariants:
+  id:         # at the desk, everyone but a supervisor sees only themselves
+    script: if !session.supervisor { table.where("id", session.person_id); }

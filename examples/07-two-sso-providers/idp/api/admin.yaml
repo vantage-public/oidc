@@ -1,0 +1,21 @@
+# Both providers' admin desk, at http://127.0.0.1:8307/admin, as Keycloak's admin API is for a
+# realm. It runs beside the providers, in the same process.
+# A test fixture, served on 127.0.0.1 only: never serve it anywhere else. Whoever holds its
+# token can read everyone's email and name. A deployment leaves this file out (or reads the
+# token from `${secret.*}` and keeps the desk off the internet).
+kind: rest
+path: /admin
+entities:
+  - name: emea_people       # GET /admin/emea_people/{id}
+    observe: emea_person
+    params: { columns: [id, email, name, email_verified] }
+    methods: [list, get]
+    writable: []            # the tests change no one here
+  - name: america_people    # GET /admin/america_people/{id}
+    observe: america_person
+    params: { columns: [id, email, name, email_verified] }
+    methods: [list, get]
+    writable: []
+auth:
+  tokens:
+    demo-only-admin-token-never-reuse: { principal: admin }

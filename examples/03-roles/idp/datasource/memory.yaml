@@ -1,0 +1,5 @@
+# Everything the provider keeps: people, their sign-in methods, and its own sessions, codes and
+# keys. In memory, started from seeds/ at each start, so a restart signs everyone out and undoes
+# every change.
+type: memory
+seed_dir: seeds

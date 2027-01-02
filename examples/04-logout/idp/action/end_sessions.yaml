@@ -1,0 +1,7 @@
+# Signs a person out at the provider: every session of theirs ends, and each app those sessions
+# reached gets a back-channel logout. It runs in the provider's own process (the desktop, or the
+# admin desk beside the provider), where `idp::end_all` reaches its sessions.
+kind: script
+params: { person: { type: string } }
+body: |
+  #{ ended: idp::end_all(args.person) }

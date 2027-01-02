@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from agent import MCP, Agent, hello, pages, sign_in, where_to_sign_in
+from agent import (MCP, PROVIDER, Agent, hello, pages, refresh, sign_in, sign_in_tokens,
+                   where_to_sign_in)
 
 DATABASE = Path(__file__).parent.parent / "data" / "app.db"
 
@@ -37,15 +38,14 @@ def due_on(loan: str) -> str:
 def test_a_new_agent_learns_where_to_sign_in():
     assert where_to_sign_in() == {
         "resource": MCP,
-        "authorization_servers": [pages.issuer("vantage-oidc")],
+        "authorization_servers": [PROVIDER.issuer],
     }
 
 
 def test_a_token_for_another_app_is_refused():
-    token, _ = sign_in("maya", "sign-in", "http://127.0.0.1:8101/callback",
-                       "demo-only-sign-in-client-secret-never-reuse")     # 01's
+    token, _ = sign_in("maya", "reading-list", "http://127.0.0.1:8127/callback")
     if pages.PROVIDER == "idp":
-        # The full provider doesn't make it: 01 has no grant to call the library.
+        # Vantage's provider doesn't make it: the library isn't in `reading-list`'s audience.
         assert token is None
     else:
         assert hello(token).status_code == 401
@@ -53,11 +53,7 @@ def test_a_token_for_another_app_is_refused():
 
 def test_an_agent_sees_and_renews_its_members_loans():
     token, consent = sign_in("maya")
-    if pages.PROVIDER == "keycloak":
-        assert "See and renew your library loans" in consent
-    elif pages.PROVIDER == "idp":
-        # No consent page, only "Continue as", which names the agent's client.
-        assert "Continue as Maya Lind" in consent and "library-agent" in consent
+    assert "See and renew your library loans" in consent
     maya = Agent(token)
     assert {tool["name"] for tool in maya.request("tools/list")["tools"]} == {"list_loans", "renew"}
     listed = maya.call("list_loans")["rows"]
@@ -66,6 +62,16 @@ def test_an_agent_sees_and_renews_its_members_loans():
     today = datetime.now(timezone.utc).date()
     renewed = date.fromisoformat(due_on("l-7001"))
     assert timedelta(days=20) <= renewed - today <= timedelta(days=22)   # around midnight
+
+
+def test_the_agent_refreshes_its_token_without_asking_again():
+    # The provider asks its question at the sign-in only: a refresh can't ask, so one that did
+    # would be refused, and the agent would have to send the member to sign in every time.
+    tokens, _ = sign_in_tokens("maya")
+    refreshed = refresh(tokens["refresh_token"])
+    assert refreshed.status_code == 200, refreshed.text
+    maya = Agent(refreshed.json()["access_token"])
+    assert {loan["id"] for loan in maya.call("list_loans")["rows"]} == {"l-7001", "l-7002", "l-7003"}
 
 
 def test_a_reserved_book_and_someone_elses_are_not_renewed():

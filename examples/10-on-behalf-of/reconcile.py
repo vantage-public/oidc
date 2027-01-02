@@ -14,8 +14,8 @@ from pathlib import Path
 
 import httpx
 
-ISSUER = os.environ.get("ISSUER", "http://127.0.0.1:8191")
-PAYROLL = os.environ.get("PAYROLL_URL", "http://127.0.0.1:8111/payroll")
+ISSUER = os.environ.get("ISSUER", "http://127.0.0.1:8210")
+PAYROLL = os.environ.get("PAYROLL_URL", "http://127.0.0.1:8410/payroll")
 TOKEN_FILE = Path(os.environ.get("RECONCILE_TOKEN", Path(__file__).parent / "data" / "tokens" / "reconcile"))
 JWT_BEARER = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 

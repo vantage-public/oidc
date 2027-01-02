@@ -1,12 +1,13 @@
 """The night shift's kiosk: one shared screen by the staff door. Staff clock in by signing in
 with the passkey on their phone: no name to type, no password. The kiosk keeps no session for
-them: each clock-in is a sign-in of its own. The night manager signs in here too (through the
-upstream), and makes enrolment links for new staff and takes a lost phone's passkeys away, at
+them: each clock-in is a sign-in of its own. The night manager signs in here too (with her
+password), and makes enrolment links for new staff and takes a lost phone's passkeys away, at
 the provider's night desk.
 
-    python3 kiosk/app.py         # http://127.0.0.1:8117
+    python3 kiosk/app.py         # http://127.0.0.1:8114
 
-ISSUER names the provider (http://localhost:8195), DESK_URL its night desk."""
+ISSUER names the provider (http://localhost:8214), DESK_URL its night desk,
+SECRET_OIDC_CLIENT the kiosk's client secret there."""
 
 from __future__ import annotations
 
@@ -23,10 +24,11 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 
-ISSUER = os.environ.get("ISSUER", "http://localhost:8195")
-DESK = os.environ.get("DESK_URL", "http://127.0.0.1:8196")
-HERE = os.environ.get("KIOSK_URL", "http://127.0.0.1:8117")
+ISSUER = os.environ.get("ISSUER", "http://localhost:8214")
+DESK = os.environ.get("DESK_URL", "http://127.0.0.1:8414/desk")
+HERE = os.environ.get("KIOSK_URL", "http://127.0.0.1:8114")
 CLIENT_ID = "kiosk"
+CLIENT_SECRET = os.environ["SECRET_OIDC_CLIENT"]
 SKEW = 5                         # seconds the provider's clock may be behind this one
 PENDING_FOR = 600                # seconds a sign-in may take
 SESSION_FOR, IDLE_FOR = 8 * 3600, 30 * 60
@@ -92,10 +94,25 @@ class Kiosk(BaseHTTPRequestHandler):
             return self.answer(401, {"detail": "Sign in as the night manager first."})
         length = int(self.headers.get("Content-Length") or 0)
         form = {k: v[0] for k, v in parse_qs(self.rfile.read(length).decode()).items()}
-        action = "enrolment_link" if path == "/manager/link" else "remove_passkeys"
-        done = httpx.post(f"{DESK}/{action}", timeout=10, json={"username": form.get("username", "")},
-                          headers={"Authorization": f"Bearer {manager['access_token']}"})
-        self.answer(done.status_code, done.json() if done.content else {})
+        person = form.get("username", "")
+        desk = httpx.Client(base_url=DESK, timeout=10,
+                            headers={"Authorization": f"Bearer {manager['access_token']}"})
+        with desk:
+            if path == "/manager/link":
+                done = desk.post("/enrolment_link", json={"person": person})
+                body = done.json() if done.content else {}
+                if done.is_success:          # the desk gives the path; the link is the provider's
+                    body["link"] = f"{ISSUER}{body['link']}"
+                return self.answer(done.status_code, body)
+            # Lost phone: every passkey of theirs goes, and with them the sessions they made.
+            found = desk.get("/passkeys", params={"kind": "passkey", "person": person})
+            if found.is_error:
+                return self.answer(found.status_code, found.json() if found.content else {})
+            removed = 0
+            for row in found.json()["data"]:
+                desk.delete(f"/passkeys/{row['id']}").raise_for_status()
+                removed += 1
+            self.answer(200, {"removed": removed})
 
     # ------------------------------------------------------------------ sign-in
 
@@ -134,7 +151,8 @@ class Kiosk(BaseHTTPRequestHandler):
             return self.page(400, f"<p>The provider said: {html.escape(said[0])}</p>")
         tokens = httpx.post(provider["token_endpoint"], timeout=10, data={
             "grant_type": "authorization_code", "code": query["code"][0], "client_id": CLIENT_ID,
-            "redirect_uri": f"{HERE}/callback", "code_verifier": started["verifier"]})
+            "client_secret": CLIENT_SECRET, "redirect_uri": f"{HERE}/callback",
+            "code_verifier": started["verifier"]})
         if tokens.is_error:
             return self.page(502, f"<p>The provider said: {html.escape(tokens.text)}</p>")
         tokens = tokens.json()
@@ -177,13 +195,29 @@ class Kiosk(BaseHTTPRequestHandler):
             found["used"] = time.monotonic()
         return found
 
+    def staff(self, manager: dict) -> tuple[int, list[dict]]:
+        """The staff from the night desk, each with their passkeys (links not yet used aren't
+        passkeys yet)."""
+        with httpx.Client(base_url=DESK, timeout=10,
+                          headers={"Authorization": f"Bearer {manager['access_token']}"}) as desk:
+            people, keys = desk.get("/staff"), desk.get("/passkeys", params={"kind": "passkey"})
+        if people.is_error or keys.is_error:
+            return (people if people.is_error else keys).status_code, []
+        held: dict[str, list[dict]] = {}
+        for row in sorted(keys.json()["data"], key=lambda r: r.get("created_at") or 0):
+            if row.get("subject"):
+                held.setdefault(row["person"], []).append(
+                    {"created_at": row.get("created_at"), "last_used_at": row.get("last_used_at"),
+                     "enabled": row.get("enabled") is not False})
+        return 200, [{"username": p["id"], "name": p["name"], "passkeys": held.get(p["id"], [])}
+                     for p in people.json()["data"]]
+
     def manager_page(self, manager: dict) -> None:
-        staff = httpx.get(f"{DESK}/staff", timeout=10,
-                          headers={"Authorization": f"Bearer {manager['access_token']}"})
+        status, staff = self.staff(manager)
         if "application/json" in (self.headers.get("Accept") or ""):
-            return self.answer(staff.status_code, {"staff": staff.json(), "clock_ins": clock_ins})
+            return self.answer(status, {"staff": staff, "clock_ins": clock_ins})
         rows = "".join(f"<li>{html.escape(p['name'])}: {len(p['passkeys'])} passkey(s)</li>"
-                       for p in (staff.json() if staff.is_success else []))
+                       for p in staff)
         last = "".join(f"<li>{html.escape(c['name'])} at "
                        f"{time.strftime('%H:%M', time.localtime(c['at']))}</li>"
                        for c in clock_ins[-10:])

@@ -1,0 +1,7 @@
+# The night desk's session (api/desk.yaml): who holds the token, and whether they are the night
+# manager. The tables' rules read these.
+session:
+  identity: person
+  fields:
+    person_id: { from: person.id }
+    manager: { from: person.manager }

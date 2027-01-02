@@ -1,0 +1,45 @@
+# The example's own identity provider, at http://127.0.0.1:8211 (ISSUER, set by ../start.sh).
+# A password to sign in; a password and the code on the phone when an app asks for `mfa`.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  acr_values_supported: [pwd, mfa]    # in the discovery document; anything else is refused
+  apps:
+    payouts:
+      client_secret: "${secret.oidc_client}"           # SECRET_OIDC_CLIENT, the app's too
+      redirect_uris:
+        - http://127.0.0.1:8111/api/callback
+        - http://localhost:8111/api/callback
+  methods:
+    password: { type: password }
+    otp: { type: otp }
+  hook:
+    # A step-up sends max_age=0 (a fresh sign-in, whatever session she has here), acr_values=mfa
+    # and the payout as RFC 9396 authorization_details:
+    #   [{ type: "vantage_step_up", action: "approve", details: { type: "payout", ... } }]
+    # (this provider lists vantage_step_up in its discovery, so the app sends them). Only then
+    # is the code asked for. Refuse on them here: the `allow` hook doesn't see them. Returning
+    # them puts them in the ID token; without that they stay out of it. A step-up (acr_values
+    # mfa) that arrives without them is refused: someone took them off the address on its way
+    # here, and the limit below would never see the payout.
+    sign_in: |
+      let step_up = request.acr_values.contains("mfa");
+      let d = request.authorization_details ?? [];
+      let approving = false;
+      for x in d {
+        if x.type == "vantage_step_up" && x.action == "approve" {
+          approving = true;
+          if x.details.amount > 20000 { throw "Payouts over 20,000 need two approvers."; }
+        }
+      }
+      if step_up && !approving { throw "This sign-in doesn't say what it approves. Start again from the app."; }
+      if step_up && !methods.contains("otp") { require("otp"); }
+      #{ authorization_details: request.authorization_details }
+    # `acr` is what she did, not what was asked: an app that asked for `mfa` and gets `pwd`
+    # refuses the sign-in.
+    claims: |
+      #{
+        acr: if methods.contains("otp") { "mfa" } else { "pwd" },
+        roles: person.roles,
+      }
+  theme: { name: Payouts }

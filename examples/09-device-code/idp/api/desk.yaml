@@ -1,0 +1,19 @@
+# The device desk, at http://127.0.0.1:8309/desk: which label printers are signed in, as whom,
+# and forgetting one (desk.py). An ordinary API over the methods table, served beside the
+# provider by the same vantage-server, under the table's own rules (../table/auth_method.yaml):
+# a supervisor sees every printer, anyone else their own.
+kind: rest
+path: /desk
+entities:
+  - name: printers          # GET /desk/printers?app=label-printer, DELETE /desk/printers/{id}
+    observe: auth_method
+    params:
+      columns: [id, person, kind, app, subject, created_at, last_used_at, expires_at]
+      filter: [kind, app]   # what a caller may filter on
+    methods: [list, delete]
+auth:
+  oidc:
+    token: access
+    # The provider's own tokens, made for the desk's tool (device-desk, audience `desk`). Their
+    # `sub` is the person's row id: no method rows and no resolve on this side.
+    trust: [{ issuer: self, audience: desk }]

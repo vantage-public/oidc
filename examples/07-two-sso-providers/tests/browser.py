@@ -10,10 +10,16 @@ from urllib.parse import urljoin
 
 import httpx
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "provider"))
+EXAMPLE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(EXAMPLE.parents[1] / "provider"))
 import pages  # noqa: E402
 
-APP = pages.app("http://equipment.localhost:8107")
+APP = "http://localhost:8107"
+# One provider per branch: two Keycloak realms, or the two `kind: idp` APIs of idp/.
+PROVIDERS = {
+    "emea": pages.Provider(EXAMPLE, 7, realm_file="emea.json"),
+    "america": pages.Provider(EXAMPLE, 7, realm_file="america.json", port=8257),
+}
 SESSION_COOKIE = "vantage_session"
 
 
@@ -34,7 +40,7 @@ class Browser:
             answer = self.http.request(method, urljoin(APP, url), **kw)
             if answer.status_code != 429:
                 break
-            time.sleep(float(answer.headers["retry-after"]))
+            time.sleep(float(answer.headers.get("retry-after", "1")))
         # Keycloak marks its cookies `Secure`. A browser sends those to http://localhost too;
         # Python's cookie jar wouldn't.
         for cookie in self.http.cookies.jar:
@@ -52,13 +58,14 @@ class Browser:
             answer = self.get(target)
         raise AssertionError(f"too many redirects, the last to {target}")
 
-    def fill_in(self, form_page: httpx.Response, username: str) -> httpx.Response:
-        """Sign in on a provider's page as `username`, up to its redirect back to the app."""
-        return pages.fill_in(self, form_page, username)
+    def fill_in(self, form_page: httpx.Response, username: str, branch: str) -> httpx.Response:
+        """Sign in on a branch's provider page as `username`, up to its redirect back to the app."""
+        return PROVIDERS[branch].fill_in(self, form_page, username)
 
     def sign_in(self, username: str, branch: str) -> httpx.Response:
         """The whole way: the app's /login/<branch>, that provider's page, and back to the app."""
-        return self.follow(self.fill_in(self.follow(self.get(f"/login/{branch}")), username))
+        form = self.follow(self.get(f"/login/{branch}"))
+        return self.follow(self.fill_in(form, username, branch))
 
     def api(self, path: str) -> httpx.Response:
         """A read as the page's script makes it."""

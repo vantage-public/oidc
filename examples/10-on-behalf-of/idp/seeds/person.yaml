@@ -1,0 +1,4 @@
+# Maya is on the payroll; Noor is a contractor, and Omar signs in to nothing but the expense app.
+- { id: maya, email: maya@example.com, name: Maya Lind, active: true, email_verified: true, preferred_username: maya, on_payroll: true }
+- { id: noor, email: noor@example.com, name: Noor Visser, active: true, email_verified: true, preferred_username: noor, on_payroll: false }
+- { id: omar, email: omar@example.com, name: Omar Haddad, active: true, email_verified: true, preferred_username: omar, on_payroll: true }

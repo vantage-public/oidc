@@ -1,0 +1,13 @@
+# The example's own identity provider, at http://127.0.0.1:8201 (ISSUER, set by ../start.sh).
+# People sign in here with a password, as at Keycloak. No grants table: everyone it knows may
+# sign in to `sign-in`, with no roles. Which of them the app lets in is the app's business.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    sign-in:
+      client_secret: "${secret.oidc_client}"           # SECRET_OIDC_CLIENT, the app's too
+      redirect_uris: [http://127.0.0.1:8101/callback, http://localhost:8101/callback]
+  methods:
+    password: { type: password }
+  theme: { name: Demo provider }

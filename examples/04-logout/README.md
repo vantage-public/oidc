@@ -16,14 +16,13 @@ Consoles around Elm Row Hospital tell doctors where to go next. A doctor walks u
 
 ## Run it
 
-As in [01](../01-sign-in/README.md). The first line is only needed if Keycloak runs from an earlier checkout:
+As in [01](../01-sign-in/README.md):
 
 ```sh
-docker compose -f ../../provider/compose.yaml down
 ./start.sh
 ```
 
-The app is at http://127.0.0.1:8104. Browsers share cookies between the ports of one host, and `localhost` is 01's.
+It imports this example's realm, `keycloak/realm.json` (realm `04-logout`), the first time. The app is at http://127.0.0.1:8104. Browsers share cookies between the ports of one host, and `localhost` is 01's.
 
 The first visit starts 15 to 20 minutes after the database is seeded. For a fresh day, stop the app and run `./seed.sh`.
 
@@ -33,7 +32,7 @@ The first visit starts 15 to 20 minutes after the database is seeded. For a fres
 - Sign in as `maya` and walk away. At the next sign-in Keycloak shows Maya's name and asks only for the password. To be someone else, press "Restart login" beside the name, which ends Maya's session there and brings up the empty form.
 - Press "Sign out" instead. That signs out at the provider too, so the next form is empty at once.
 - Sign in as `maya`, then as `maya` again in a second browser. The first page closes. A page where `omar` is signed in isn't affected.
-- To give yourself time, raise `max_age` in `application.yaml` and the same 20 in `action/my_visit.yaml`, then restart the app. Sign in, then in the [Keycloak admin console](http://localhost:8180/admin) (`admin` / `demo-admin`, realm `vantage-oidc`) open Users, maya, Sessions and press "Logout all sessions". The page closes.
+- To give yourself time, raise `max_age` in `application.yaml` and the same 20 in `action/my_visit.yaml`, then restart the app. Sign in, then in the [Keycloak admin console](http://localhost:8180/admin) (`admin` / `demo-admin`, realm `04-logout`) open Users, maya, Sessions and press "Logout all sessions". The page closes.
 
 ## How it's built
 
@@ -50,13 +49,22 @@ oidc_provider:
 session:
   table: session
   identity: person
+  methods: auth_method         # who signs in as whom: one row per account
   max_age: 20                  # seconds after signing in, even with the page open
   recheck_seconds: 1           # how often the server checks open pages
   fields:
     person_id: {}
-    username: {}
+    username: { from: proof.preferred_username }   # the rota in `visit` uses it
     created_at: {}
+  hook:
+    first_sign_in: |
+      #{ create: #{ name: proof.name ?? proof.preferred_username } }
+    sign_in: |
+      session.end_all(person.id);
+      #{}
 ```
+
+There is no sign-in script. Everyone with an account may enter: `first_sign_in` makes a `person` row at the first sign-in, and Vantage adds a row to `table/auth_method.yaml` that finds them again from then on, as in [02](../02-groups/README.md#how-its-built).
 
 `max_age` counts from sign-in, and working on the page doesn't extend it. When it passes, the server deletes the session row and closes the page's socket (code 1008). A copy of the cookie signs nobody in after that. The page has no say in it: its countdown only shows the time the server gave it.
 
@@ -66,14 +74,7 @@ session:
 let ends = date(session.created_at).add_seconds(20);     // `max_age` in application.yaml
 ```
 
-`action/sign_in.yaml` ends the person's other sessions before it starts the new one:
-
-```rhai
-session.end_all(id);     // one console at a time: this closes the one left behind
-#{ token: session.create(id, #{ username: who.preferred_username }) }
-```
-
-Their pages close at the server's next check, within `recheck_seconds`. The app does this itself; Keycloak isn't involved. Two sign-ins at the same moment can both stay, until `max_age`.
+The `sign_in` hook ends the person's other sessions before the new one starts: one console at a time. Their pages close at the server's next check, within `recheck_seconds`. The app does this itself; Keycloak isn't involved. Two sign-ins at the same moment can both stay, until `max_age`.
 
 A sign-out at the provider comes the other way. Keycloak posts a signed logout token to `/v1/backchannel-logout`. The server checks it, deletes the session with that `sid` and closes its page at once.
 
@@ -84,7 +85,7 @@ A session the server ended leaves the doctor signed in at the provider. `prompt:
 `table/session.yaml`:
 
 ```yaml
-# One row per signed-in console. `sign_in` gives the username, Vantage writes the rest.
+# One row per signed-in console. Vantage writes it all; `username` comes from the ID token.
 datasource: main
 title: Session
 columns:
@@ -105,7 +106,7 @@ columns:
 
 - `recheck_seconds` is 30 unless set. At 1, each open page costs three small reads a second.
 - The page pings the server every 3 seconds. When an answer is missing or the connection drops, it removes the name and visit, since the server can't reach it to close it.
-- The rota finds a doctor by username. That's safe only because this Keycloak lets nobody change theirs. Where people can, tie the rows to `person_id` instead, which follows `iss` and `sub`.
+- The rota finds a doctor by username. That's safe only because this Keycloak lets nobody change theirs. Where people can, tie the rows to `person_id` instead, which follows the account's method row.
 - `idle` isn't set here. An open page counts as use, so it can't notice someone who walked away.
 - Without `max_age` and `idle`, an app with `login:` gets 8 hours and 30 minutes. With a session table, `idle` is at least 120 seconds.
 - A forged logout token gets a 400 and ends nothing.
@@ -115,23 +116,78 @@ The standards: [OpenID Connect RP-Initiated Logout 1.0](https://openid.net/specs
 ## Before you deploy
 
 - At your provider, register `https://<your host>/v1/callback` as the redirect address, `https://<your host>/` as the address after sign-out and `https://<your host>/v1/backchannel-logout` for back-channel logout.
+- If you deploy `idp/` too, leave out `idp/api/admin.yaml`: it is a test fixture, and its published token lets anyone sign anyone out.
 - The provider must be able to reach the app. A hosted provider can't call a laptop. Here Keycloak's container reaches it through `host.docker.internal`, tested on a Mac. Docker on Linux is untested and probably can't, as the app listens on loopback only.
 
 ## Provider
 
-`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8104. See the [top README](../../README.md#provider). What differs:
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead:
 
-- With `idp`, the client `front-desk` has the back-channel address `http://127.0.0.1:8104/v1/backchannel-logout`. The provider runs on the same machine, so it reaches the app without `host.docker.internal`. Its sign-out ends the session there and calls the app.
-- An `idp-mock` has no back-channel logout, so signing out at the provider doesn't reach the console, and that test is skipped there (CONCERNS.md C11). Signing out at the app works as with Keycloak.
-- Keycloak's admin can end a session from outside. Vantage's provider can't yet, so the tests end it with a sign-out that names the session's ID token (CONCERNS.md C10).
+```sh
+PROVIDER=idp IDP_SERVER=/path/to/enterprise/vantage-server ./start.sh
+```
+
+It serves this example's provider, `idp/`, at http://127.0.0.1:8204. `idp/api/idp.yaml`:
+
+```yaml
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    front-desk:
+      client_secret: "${secret.oidc_client}"
+      redirect_uris: [http://127.0.0.1:8104/v1/callback]
+      post_logout_redirect_uris: [http://127.0.0.1:8104/]
+      backchannel_logout_uri: http://127.0.0.1:8104/v1/backchannel-logout
+  methods:
+    password: { type: password }
+```
+
+The three addresses have the standard client metadata names; Keycloak's client has the same three. The provider runs on the same machine, so it reaches the app without `host.docker.internal`.
+
+To sign a doctor out at the provider, as Keycloak's "Logout all sessions" does, the provider's project has an action, `idp/action/end_sessions.yaml`:
+
+```yaml
+kind: script
+params: { person: { type: string } }
+body: |
+  #{ ended: idp::end_all(args.person) }
+```
+
+`idp::end_all` reaches the provider's sessions only in the provider's own process. So the admin desk, `idp/api/admin.yaml`, a `kind: rest` API served beside the provider, offers it as a route, and the tests use it:
+
+```sh
+curl -X POST -H 'Authorization: Bearer demo-only-admin-token-never-reuse' \
+  http://127.0.0.1:8304/admin/end-sessions/maya
+```
+
+Every session of Maya's at the provider ends, and the console gets a back-channel logout.
+
+The people and their passwords are in `idp/seeds/`. The provider keeps everything in memory and starts from the seeds each time, so a restart signs everyone out. After switching providers, run `./seed.sh` with the app stopped.
 
 ## Tests
 
-With the app running, set up as in [01](../01-sign-in/README.md#tests) (with another provider, run them with the same `PROVIDER`):
+With the app running, set up as in [01](../01-sign-in/README.md#tests), with the same `PROVIDER`:
 
 ```sh
 pip install pytest httpx websockets
-pytest tests
+PROVIDER=keycloak pytest tests    # or PROVIDER=idp
 ```
 
 No test waits for a session to grow old. They move the times in `data/app.db` instead.
+
+## Reset
+
+With the app stopped, rebuild the database (and start a fresh day):
+
+```sh
+./seed.sh
+```
+
+Forget changes made in Keycloak (every example's realm):
+
+```sh
+docker compose -f ../../provider/compose.yaml down
+```
+
+The realm comes back on the next `./start.sh` with new ids for its people, so run `./seed.sh` again too: the method rows made at their first sign-in point at the old ids.

@@ -1,8 +1,6 @@
-# `iss` and `sub` name the customer's account at the provider.
+# The customers. Which account at the provider is whose is in auth_method, not here.
 datasource: main
 title: Customer
 columns:
   id: { type: string, flags: [id] }
   name: { type: string, flags: [title] }
-  iss: { type: string }
-  sub: { type: string }

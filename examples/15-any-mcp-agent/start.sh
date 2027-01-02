@@ -1,28 +1,17 @@
 #!/usr/bin/env sh
-# Start the provider, then the on-call desk's MCP server at http://127.0.0.1:8118/mcp.
-# VANTAGE_SERVER names the vantage-server binary when it isn't the one on the PATH. PROVIDER is
-# idp-mock or idp: Keycloak takes no metadata-document clients here (see the README).
+# Start the provider (Vantage's, idp/, on 8215, with its admin desk on 8315), then the on-call
+# desk's MCP server at http://127.0.0.1:8115/mcp, until Ctrl-C. PROVIDER must be idp: Keycloak's
+# metadata-document clients are an experimental feature that is off here (see the README).
+# VANTAGE_SERVER names the vantage-server for the desk, IDP_SERVER the Enterprise one for idp/
+# (see ../../provider/provider.sh).
 set -eu
 cd "$(dirname "$0")"
 . ../../provider/provider.sh
-if [ "$PROVIDER" = keycloak ]; then
-  echo "PROVIDER=keycloak: use idp-mock or idp, see the README (CONCERNS.md C38)" >&2
-  exit 2
-fi
-provider_up
-seeded_for="$(cat data/provider 2>/dev/null || echo keycloak)"
-[ -f data/app.db ] && [ "$seeded_for" = "$PROVIDER" ] || ./seed.sh
+# No keycloak/realm.json: provider_start refuses PROVIDER=keycloak.
+provider_start 15 --api admin=127.0.0.1:8315   # its admin desk, idp/api/admin.yaml
+[ -f data/app.db ] || ./seed.sh
 
-export ISSUER="${ISSUER:-$(issuer vantage-oidc)}"
-# The address agents use. The full provider writes it into the tokens it makes for them.
-export MCP_URL="${MCP_URL:-http://127.0.0.1:8118/mcp}"
-# Whom the desk takes tokens for. The full provider makes them for the address (`resource`).
-# An idp-mock refuses `resource` (CONCERNS.md C7) and makes them for the agent: its client id,
-# the URL of its metadata document, so the desk takes tokens for that one agent there.
-case "$PROVIDER" in
-  idp-mock) default_audience=http://127.0.0.1:8119/client.json ;;
-  *) default_audience="$MCP_URL" ;;
-esac
-export MCP_AUDIENCE="${MCP_AUDIENCE:-$default_audience}"
-
-exec "${VANTAGE_SERVER:-vantage-server}" --localhost --port 8118
+# The address agents use: the provider writes it into the tokens it makes for them, and the desk
+# takes only tokens made for it.
+export MCP_URL="${MCP_URL:-http://127.0.0.1:8115/mcp}"
+app_run --localhost --port 8115

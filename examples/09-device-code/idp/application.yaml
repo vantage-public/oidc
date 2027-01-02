@@ -1,0 +1,6 @@
+# The sessions of the device desk (api/desk.yaml): whoever the provider's own token names.
+session:
+  identity: person
+  fields:
+    person_id: { from: person.id }
+    supervisor: { from: person.supervisor }

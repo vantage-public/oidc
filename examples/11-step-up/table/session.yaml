@@ -1,0 +1,11 @@
+# One row per signed-in browser. Vantage writes `created_at` and `last_seen_at`. A step-up
+# changes nothing here: its approval is for one run of one action.
+datasource: main
+title: Session
+columns:
+  id: { type: string, flags: [id] }
+  person_id: { type: string, references: person }
+  roles: { type: string }          # the list, as JSON text
+  email: { type: string }          # a step-up sends it as login_hint
+  created_at: { type: timestamp }
+  last_seen_at: { type: timestamp }

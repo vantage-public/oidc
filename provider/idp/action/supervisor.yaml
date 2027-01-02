@@ -1,9 +1,0 @@
-# Runs for a desk token that passed every check: is it a supervisor's? The role is the person's
-# grant in `device-desk` (../seeds/seed.sql); without a row, the realm's policy makes them a
-# `member`.
-kind: script
-params: { claims: { type: json } }
-body: |
-  let roles = args.claims.roles ?? [];
-  if !("supervisor" in roles) { fail("Only a floor supervisor can see the printers."); }
-  #{ supervisor: args.claims.sub }

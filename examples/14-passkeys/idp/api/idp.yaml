@@ -1,0 +1,19 @@
+# The example's own identity provider, at http://localhost:8214 (ISSUER, set by ../start.sh).
+# WebAuthn binds a passkey to a host name, so the issuer is `localhost`, never 127.0.0.1. Staff
+# sign in with a passkey and no name; Dana, the night manager, also has a password.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    kiosk:
+      client_secret: "${secret.oidc_client}"            # SECRET_OIDC_CLIENT, the kiosk's too
+      redirect_uris: [http://127.0.0.1:8114/callback, http://localhost:8114/callback]
+      audience: [desk]                                  # its access tokens open the night desk
+  methods:
+    password: { type: password }
+    passkey: { type: passkey, rp_name: Night shift kiosk }
+  hook:
+    # The kiosk's manager page is for the night manager: it reads `roles`.
+    claims: |
+      #{ roles: if person.manager == true { ["manager"] } else { [] } }
+  theme: { name: Night shift }

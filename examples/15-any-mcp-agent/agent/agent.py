@@ -5,9 +5,8 @@ for a token for that MCP server only (`resource`).
 
     python3 agent/agent.py list                 # the open incidents
     python3 agent/agent.py ack inc-42           # acknowledge one
-    python3 agent/agent.py --no-resource list   # at an idp-mock, which refuses `resource`
 
-MCP_URL names the server (http://127.0.0.1:8118/mcp). The token is kept in memory only: each run
+MCP_URL names the server (http://127.0.0.1:8115/mcp). The token is kept in memory only: each run
 signs in again."""
 
 from __future__ import annotations
@@ -27,10 +26,10 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 
-HOST, PORT = "127.0.0.1", 8119
+HOST, PORT = "127.0.0.1", 8415
 CLIENT_ID = f"http://{HOST}:{PORT}/client.json"   # who the agent is: its document's URL
 CALLBACK = f"http://{HOST}:{PORT}/callback"
-MCP_URL = environ.get("MCP_URL", "http://127.0.0.1:8118/mcp")
+MCP_URL = environ.get("MCP_URL", "http://127.0.0.1:8115/mcp")
 PENDING_FOR = 600                                  # seconds a sign-in may take
 HEADERS = {"Accept": "application/json, text/event-stream"}
 
@@ -200,12 +199,10 @@ def said(answer: httpx.Response) -> str:
 
 
 def main(args: list[str]) -> int:
-    resource = "--no-resource" not in args
-    args = [a for a in args if a != "--no-resource"]
     if not args or args[0] not in ("list", "ack") or (args[0] == "ack") != (len(args) == 2):
         print(__doc__, file=sys.stderr)
         return 2
-    home, agent = Home(), Agent(resource=resource)
+    home, agent = Home(), Agent()
     try:
         url = agent.begin()
         print(f"Sign in to let Night Owl in:\n  {url}", flush=True)

@@ -35,6 +35,8 @@ def test_the_post_binding_signs_in_too():
     maya = Browser()
     page = maya.sign_in(HANDBOOK, "maya", binding="post")
     assert "Signed in as Maya Lind" in page.text, page.text[:300]
+    # The wiki's roles are the wiki's: the handbook gets none.
+    assert maya.me(HANDBOOK).json()["roles"] == []
 
 
 def test_one_sign_in_at_the_provider_does_for_both_services():

@@ -1,0 +1,49 @@
+# The example's own identity provider, at http://127.0.0.1:8212 (ISSUER, set by ../start.sh).
+# HR provisions people here over SCIM 2.0 (`scim: {}`, at /scim/v2); the kitchen rota signs them
+# in here. Only Vantage's provider: Keycloak serves no SCIM (see the README).
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  # The platform HR runs on, as a cluster whose service accounts get signed tokens:
+  # ../workload/issuer.py. HR proves who it is with its token, and keeps no secret.
+  workload_issuers:
+    people: { issuer: "http://127.0.0.1:8412", audience: "${profile.issuer}" }
+  apps:
+    rota:
+      client_secret: "${secret.oidc_client}"            # SECRET_OIDC_CLIENT, the rota's too
+      redirect_uris: [http://127.0.0.1:8112/callback, http://localhost:8112/callback]
+      # A person switched off here (HR fires them) is signed out of the rota at once.
+      backchannel_logout_uri: http://127.0.0.1:8112/backchannel-logout
+    hr:
+      client_assertion: { issuer: people, subject: "system:serviceaccount:people:hr" }
+      grant_types: [client_credentials]
+    # Another service on HR's platform that gets tokens as itself (the payroll export, say).
+    # The `allow` hook gives it none for SCIM: the tests check that.
+    timesheets:
+      client_assertion: { issuer: people, subject: "system:serviceaccount:people:timesheets" }
+      grant_types: [client_credentials]
+  scim: {}
+  methods:
+    password: { type: password }
+    # A hire's invite link (action/invite.yaml): it signs them in here only, to set a password.
+    # Opened, it has an hour left; their first password sign-in switches it off.
+    invite:
+      type: token
+      hook:
+        use: |
+          #{ expires_at: min(method.expires_at, now() + duration("1h")) }
+  hook:
+    # Which app gets which token: HR gets one for SCIM, and nothing else does. `resource` is
+    # what the token opens: the one asked for, else the app's own id. With an `allow` hook the
+    # hook decides resources too, so its last line keeps the default rule for sign-ins and
+    # refreshes: the app's own id, or one in its `audience`.
+    allow: |
+      if grant == "client_credentials" {
+        return app.id == "hr" && resource.ends_with("/scim/v2");
+      }
+      resource == app.id || app.audience.contains(resource)
+    # HR's Kitchen team is the rota's cooks.
+    claims: |
+      let groups = person.groups ?? [];
+      #{ roles: if groups.contains("Kitchen") { ["cook"] } else { [] } }
+  theme: { name: Demo provider }

@@ -1,0 +1,18 @@
+# The example's own identity provider, at http://127.0.0.1:8203 (ISSUER, set by ../start.sh).
+# People sign in here with a password, as at Keycloak. Each person's roles in the roastery are
+# a list on their row, and the `claims` hook sends them as `roles`, as Keycloak's client-role
+# mapper does. Roles per app as rows would be a grants table (`tables.grants`); here one list
+# serves the one app.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    roastery:
+      client_secret: "${secret.oidc_client}"           # SECRET_OIDC_CLIENT, the app's too
+      redirect_uris: [http://127.0.0.1:8103/callback, http://localhost:8103/callback]
+  methods:
+    password: { type: password }
+  hook:
+    claims: |
+      #{ roles: person.roles }
+  theme: { name: Demo provider }

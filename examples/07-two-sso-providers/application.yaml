@@ -10,6 +10,10 @@ oidc_providers:                               # one per branch; the name is the 
 session:
   table: session
   identity: person
+  methods: auth_method                        # one row per account: `kind` is the branch
   fields:
-    person_id: {}
-    branch: {}
+    person_id: {}                             # who it is: filled at every sign-in
+    branch: { from: method.kind }             # emea or america: the provider they signed in at
+  hook:
+    first_sign_in: |                          # no row for this account yet: a new person
+      #{ create: #{ name: proof.name ?? proof.preferred_username, email: proof.email } }

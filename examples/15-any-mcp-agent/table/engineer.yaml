@@ -1,7 +1,6 @@
+# The on-call rota. Which account at the provider is whose is in auth_method, not here.
 datasource: main
 title: Engineer
 columns:
   id: { type: string, flags: [id] }
   name: { type: string, flags: [title] }
-  iss: { type: string }      # who they are at the provider (seed.sh)
-  sub: { type: string }

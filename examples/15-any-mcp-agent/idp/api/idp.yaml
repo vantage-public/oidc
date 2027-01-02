@@ -1,0 +1,15 @@
+# The example's own identity provider, at http://127.0.0.1:8215 (ISSUER, set by ../start.sh).
+# Night Owl is an app nobody registered: its key here is the URL of its Client ID Metadata
+# Document, and its name and redirects come from that document. Only URLs that are keys here are
+# fetched. On a loopback issuer, loopback `http://` documents are taken; anywhere else only
+# `https://` ones.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    "http://127.0.0.1:8415/client.json":
+      document: true
+      audience: [http://127.0.0.1:8115/mcp]   # its tokens open the on-call desk, nothing else
+  methods:
+    password: { type: password }
+  theme: { name: Demo provider }

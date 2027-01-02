@@ -1,5 +1,7 @@
-# No sign-in here: this app has no page and is no client of the provider.
+# No sign-in here: this app has no page and is no client of the provider. A trusted token finds
+# its customer through auth_method.
 session:
   identity: customer
+  methods: auth_method
   fields:
-    customer_id: {}
+    customer_id: { from: person.id }

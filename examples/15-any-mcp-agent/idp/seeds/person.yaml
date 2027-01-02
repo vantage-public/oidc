@@ -1,0 +1,4 @@
+# Maya and Omar are on call at the desk; Noor has an account here but isn't on the rota.
+- { id: maya, email: maya@example.com, name: Maya Lind, active: true, email_verified: true, preferred_username: maya }
+- { id: omar, email: omar@example.com, name: Omar Haddad, active: true, email_verified: true, preferred_username: omar }
+- { id: noor, email: noor@example.com, name: Noor Visser, active: true, email_verified: true, preferred_username: noor }

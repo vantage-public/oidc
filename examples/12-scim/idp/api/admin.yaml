@@ -1,0 +1,28 @@
+# The provider's admin desk, at http://127.0.0.1:8312/admin: the people and their sign-in methods
+# as rows, the invites it would mail, and the button that invites a hire. It runs beside the
+# provider, in the same process. A test fixture, served on 127.0.0.1 only: never serve it
+# anywhere else. Whoever holds its token can read every invite's code, and so sign in as a
+# hire. A deployment leaves this file out (or reads the token from `${secret.*}` and keeps the
+# desk off the internet).
+kind: rest
+path: /admin
+entities:
+  - name: people            # GET /admin/people/{id}: HR changes people, over SCIM
+    observe: person
+    params: { columns: [id, email, name, enabled, external_id, groups] }
+    methods: [list, get]
+    writable: []            # the tests change no one here
+  - name: methods           # GET /admin/methods?person=lucas: no `secret`, ever
+    observe: auth_method
+    params: { columns: [id, person, kind, subject, enabled, expires_at, last_used_at], filter: [person, kind] }
+    methods: [list]
+  - name: mail              # GET /admin/mail?person=…: what a mailer would send
+    observe: mail_outbox
+    params: { columns: [id, to, person, code, setup, created_at], filter: [person] }
+    methods: [list]
+routes:
+  POST /invite: invite      # { "person": "<id>" }
+actions: [invite]
+auth:
+  tokens:
+    demo-only-admin-token-never-reuse: { principal: admin }

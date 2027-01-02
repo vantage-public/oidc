@@ -1,4 +1,4 @@
-# One row per signed-in browser. Vantage writes everything but `person_id`.
+# One row per signed-in browser. Vantage writes all of it.
 datasource: main
 title: Session
 columns:

@@ -1,0 +1,9 @@
+# Who may use which service, with which roles, as Keycloak's client roles. With a grants table a
+# person needs a row for the app: an empty `roles` list lets them in with none.
+datasource: memory
+title: Grant
+columns:
+  id: { type: string, flags: [id] }
+  app: { type: string }                  # the key under idp.apps
+  person: { type: string, references: person }
+  roles: { type: json }

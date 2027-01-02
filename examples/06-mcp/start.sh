@@ -1,23 +1,19 @@
 #!/usr/bin/env sh
-# Start the provider, then the library's MCP server at http://127.0.0.1:8106/mcp. VANTAGE_SERVER
-# names the vantage-server binary when it isn't the one on the PATH. PROVIDER picks the
-# provider: keycloak (the default), idp or idp-mock (see ../../provider/provider.sh).
+# Start the provider, then the library's MCP server at http://127.0.0.1:8106/mcp, until Ctrl-C.
+# PROVIDER picks the provider: keycloak (the default, realm keycloak/realm.json) or idp
+# (Vantage's, idp/, on 8206). VANTAGE_SERVER names the vantage-server for the app, IDP_SERVER
+# the Enterprise one for idp/, when they aren't `vantage-server` on the PATH (see
+# ../../provider/provider.sh).
 set -eu
 cd "$(dirname "$0")"
 . ../../provider/provider.sh
-provider_up
-seeded_for="$(cat data/provider 2>/dev/null || echo keycloak)"
+provider_start 06 --api admin=127.0.0.1:8306   # idp: its admin desk, idp/api/admin.yaml
+seeded_for="$(cat data/provider 2>/dev/null || :)"
 [ -f data/app.db ] && [ "$seeded_for" = "$PROVIDER" ] || ./seed.sh
 
-export ISSUER="${ISSUER:-$(issuer vantage-oidc)}"
-# The address agents use. The provider writes it into the tokens it makes for them.
+# The address agents use. Both providers write it into the `aud` of the tokens they make for
+# the agent, and the library takes only those.
 export MCP_URL="${MCP_URL:-http://127.0.0.1:8106/mcp}"
-# Whom the library takes tokens for: that address. An idp-mock can't make a token for an
-# address (it refuses `resource`), only for the agent's client, so there it is the client.
-case "$PROVIDER" in
-  idp-mock) default_audience=library-agent ;;
-  *) default_audience="$MCP_URL" ;;
-esac
-export MCP_AUDIENCE="${MCP_AUDIENCE:-$default_audience}"
+export MCP_AUDIENCE="${MCP_AUDIENCE:-$MCP_URL}"
 
-exec "${VANTAGE_SERVER:-vantage-server}" --localhost --port 8106
+app_run --localhost --port 8106

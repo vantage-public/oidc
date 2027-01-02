@@ -12,17 +12,17 @@ Your team signs in with accounts they already have at an OpenID provider. The pr
 
 **Omar has an account at the provider but no invite**
 
-![A page saying omar@example.com has no access](../../docs/screenshots/01-no-access.png)
+![A page saying there is no account for this sign-in](../../docs/screenshots/01-no-access.png)
 
 ## Run it
 
-You need Docker, `sqlite3` and `vantage-server` 1.21.4 or later. In this folder:
+You need Docker, `sqlite3` and `vantage-server` 1.25 or later. In this folder:
 
 ```sh
 ./start.sh
 ```
 
-It starts Keycloak, seeds the database the first time and serves http://localhost:8101.
+It starts Keycloak, imports this example's realm (`keycloak/realm.json`) the first time, seeds the database the first time and serves http://localhost:8101 until you press Ctrl-C.
 
 If `vantage-server` isn't on the PATH:
 
@@ -35,9 +35,9 @@ VANTAGE_SERVER=/path/to/vantage-server ./start.sh
 All passwords are `demo`. Signing out of the app leaves the provider's session open, so the next sign-in asks for no password. Use a private window for each person and close it before the next. After a refusal, "Use another account" makes the provider ask again; in Keycloak, press the restart button beside the name to change person.
 
 - `maya` gets in and sees the tools.
-- `omar` has no invite and gets "omar@example.com has no access".
-- `noor` is invited but refused, because the provider hasn't verified their email.
-- After Maya has signed in once, change their email in the [Keycloak admin console](http://localhost:8180/admin) (`admin` / `demo-admin`, realm `vantage-oidc`) and sign in again. They are still the same person.
+- `omar` has no invite and gets "No account for this sign-in."
+- `noor` is invited but refused the same way, because the provider hasn't verified their email.
+- After Maya has signed in once, change their email in the [Keycloak admin console](http://localhost:8180/admin) (`admin` / `demo-admin`, realm `01-sign-in`) and sign in again. They are still the same person.
 - Open http://localhost:8101/tools while signed out and you're sent to the provider.
 
 ## How it's built
@@ -45,16 +45,18 @@ All passwords are `demo`. Signing out of the app leaves the provider's session o
 `application.yaml`:
 
 ```yaml
-oidc_provider:
-  issuer: "${profile.issuer}"              # ISSUER in start.sh
-  client_id: sign-in
-  client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in start.sh
+oidc_providers:
+  login:                                     # the `kind` of its rows in auth_method
+    issuer: "${profile.issuer}"              # ISSUER in start.sh
+    client_id: sign-in
+    client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in start.sh
 session:
   table: session
   identity: person
+  methods: auth_method                       # who signs in as whom: one row per account
   fields:
-    person_id: {}
-    role: {}
+    person_id: {}                            # who it is: filled at every sign-in
+    role: { from: person.role }              # copied at sign-in: a change applies from the next
 ```
 
 The issuer and secret come from the environment, so a deployment changes them without editing files. Sessions point at your own `person` table, so the rest of the app deals in your people and not in provider accounts.
@@ -63,33 +65,19 @@ The issuer and secret come from the environment, so a deployment changes them wi
 
 ```yaml
 auth:
-  session: { sign_in: [sign_in], login: true }
+  session: { login: true }
 ```
 
-The provider can't know who belongs on your team, so a script of yours runs before any session exists.
+There is no sign-in script. `table/auth_method.yaml` holds one row for each way a person signs in:
 
-`action/sign_in.yaml`:
+| id | person | kind | subject | email |
+|---|---|---|---|---|
+| i-1 | p-maya | login | | maya@example.com |
+| i-2 | p-noor | login | | noor@example.com |
 
-```yaml
-# Runs once the provider has signed someone in. It decides whether they may enter, and as whom.
-kind: script
-params: { id_token: { type: string }, provider: { type: string } }
-returns: { token: { type: string } }
-body: |
-  let who = session.check_id_token(args.id_token);
-  let id = session.find_identity(who);
-  if id == () {
-    // Their first time here: an invite says which person they are.
-    let invited = table("invite").where("email", who.email.to_lower()).first();
-    if invited == () { fail(`${who.email} has no access`); }
-    id = session.link_identity(invited.person_id, who);
-  }
-  #{ token: session.create(id, #{ role: session.identity(id).role }) }
-```
+A row without a `subject` is an invite. When someone signs in at the provider and no row has their account as its `subject`, Vantage looks for an invite of that `kind` whose `email` is the one the provider vouches for, verified. It claims that row: the `subject` becomes the account (the provider's issuer and `sub`), and from then on that row says who they are, whatever their email becomes. Anyone else gets "No account for this sign-in."
 
-The email is only needed to find the invite the first time. The role is copied into the session, so a role change applies from the next sign-in.
-
-`table/person.yaml` has `iss` and `sub`, the link to the account at the provider. An email can change; these can't.
+The role is copied into the session at each sign-in, so a role change applies from the next one.
 
 `table/session.yaml` has `created_at` and `last_seen_at`. Vantage writes them and expires sessions by them.
 
@@ -98,39 +86,66 @@ The email is only needed to find the invite the first time. The role is copied i
 - Serves `/login`, `/callback` and `/logout`.
 - Handles state, nonce, PKCE and the code exchange.
 - Checks the ID token's signature, issuer, audience and expiry.
+- Finds the person by the `auth_method` row, or claims an invite, only for a verified email.
 - Keeps the session in an HttpOnly cookie. The database holds only a hash of it.
 - Refuses a write from another site by its `Origin`.
 - Ends a session after 8 hours, or after 30 minutes unused.
-- Links a person by `iss` and `sub`, and only when the email is verified and matches.
 
 The standards: the authorization code flow in [OpenID Connect Core, section 3.1](https://openid.net/specs/openid-connect-core-1_0.html#CodeFlowAuth), with PKCE from [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636).
 
 ## What stays yours
 
-Who is invited, and the roles. The invite is read only on the first sign-in, so deleting it later doesn't lock that person out. To remove someone, delete their invite and then their `person` row. That ends their sessions too.
+Who is invited, and the roles. To invite someone, add their `person` row and an `auth_method` row with `kind: login`, their `email` and no `subject`; give it an `expires_at` if the invite should run out. Let only admins write that `email`: whoever may add a pending row can point someone else's address at their own account (vantage-application-settings, `references/sessions-and-audit.md`, "Guard `email`"). To stop someone signing in, set `enabled` to false on their row, or delete their `person` row, which ends their sessions too.
 
 ## Before you deploy
 
 - Register the app at your own provider with the redirect address `https://<your host>/callback`. Set `ISSUER`, and `client_id` in `application.yaml`, to match.
 - Set `SECRET_OIDC_CLIENT` from your secret store: 32 characters or more, never the demo one. Or [sign in without a client secret](../../docs/no-client-secret.md).
 - Don't use `start.sh`, which is for this machine only. Run `vantage-server --static web`, without `--localhost`, behind https.
+- If you deploy `idp/` too, leave out `idp/api/admin.yaml`: it is a test fixture, and its published token lets anyone change anyone's email.
 
 ## Provider
 
-`./start.sh` uses Keycloak. To use Vantage's own identity provider instead, run `PROVIDER=idp ./start.sh` or `PROVIDER=idp-mock ./start.sh`, and open http://127.0.0.1:8101. See the [top README](../../README.md#provider). What differs:
+`./start.sh` uses Keycloak. To use Vantage's own identity provider instead:
 
-- You pick a person instead of typing a password.
-- With `idp`, Noor's email isn't verified in the provider's directory, so the app turns her away as with Keycloak. To change someone's email, change their row in the directory.
-- An `idp-mock` counts every email as verified, and its people are fixed in its API file, so the tests for Noor and for a changed email are skipped there.
+```sh
+PROVIDER=idp IDP_SERVER=/path/to/enterprise/vantage-server ./start.sh
+```
+
+It serves this example's provider, `idp/`, at http://127.0.0.1:8201 with an Enterprise vantage-server, and stops it with the app. The app itself still runs on any vantage-server. `idp/api/idp.yaml`:
+
+```yaml
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    sign-in:
+      client_secret: "${secret.oidc_client}"
+      redirect_uris: [http://127.0.0.1:8101/callback, http://localhost:8101/callback]
+  methods:
+    password: { type: password }
+```
+
+The people are in `idp/seeds/person.yaml` and their passwords in `idp/seeds/auth_method.yaml`, the same as in `keycloak/realm.json`: sign in as `maya`, `omar` or `noor` with `demo`. Noor's `email_verified` is false there too. The provider keeps everything in memory and starts from the seeds each time, so a restart undoes every change.
+
+To change someone's email there, use its admin desk, `idp/api/admin.yaml` on http://127.0.0.1:8301/admin, as the tests do:
+
+```sh
+curl -X PATCH -H 'Authorization: Bearer demo-only-admin-token-never-reuse' \
+  -H 'Content-Type: application/json' -d '{"email": "maya.lind@example.org"}' \
+  http://127.0.0.1:8301/admin/people/maya
+```
+
+An invite is claimed by the first provider it sees: after switching providers, run `./seed.sh` with the app stopped.
 
 ## Tests
 
-With the app running (with another provider, run them with the same `PROVIDER`):
+With the app running, with the same `PROVIDER`:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
 pip install pytest httpx
-pytest tests
+PROVIDER=keycloak pytest tests    # or PROVIDER=idp
 ```
 
 ## Reset
@@ -141,8 +156,10 @@ With the app stopped, rebuild the database:
 ./seed.sh
 ```
 
-Forget changes made in the provider:
+Forget changes made in Keycloak (every example's realm):
 
 ```sh
 docker compose -f ../../provider/compose.yaml down
 ```
+
+The realm comes back on the next `./start.sh` with new ids for its people, so run `./seed.sh` again too: the invites they claimed point at the old ids.

@@ -11,11 +11,12 @@ from urllib.parse import urljoin
 
 import httpx
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "provider"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+EXAMPLE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(EXAMPLE.parents[1] / "provider"))
+sys.path.insert(0, str(EXAMPLE))
 import pages  # noqa: E402
 
-REALM = "vantage-oidc"
+PROVIDER = pages.Provider(EXAMPLE, 9)
 USER_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) Safari/604.1"
 
 
@@ -38,7 +39,7 @@ class Phone:
             answer = self.http.request(method, url, **kw)
             if answer.status_code != 429 or "retry-after" not in answer.headers:
                 break
-            time.sleep(float(answer.headers["retry-after"]))
+            time.sleep(float(answer.headers.get("retry-after", "1")))
         for cookie in self.http.cookies.jar:   # Keycloak's are `Secure`, as in 01
             cookie.secure = False
         return answer
@@ -47,15 +48,15 @@ class Phone:
         """Open `url` at the provider, signing in on the way if asked: the page that asks
         whether to let the device in (Keycloak), or the code page (Vantage's provider)."""
         page = self._follow(self.get(url))
-        if pages.at_sign_in(page, REALM):
-            page = self._follow(pages.fill_in(self, page, self.username, REALM))
+        if PROVIDER.at_sign_in(page):
+            page = self._follow(PROVIDER.fill_in(self, page, self.username))
         return page
 
     def _follow(self, answer: httpx.Response) -> httpx.Response:
-        """Redirects, and the Vantage provider's own buttons (pages.through), to a page."""
+        """Redirects, and the Vantage provider's own buttons (Provider.through), to a page."""
         for _ in range(10):
             if pages.PROVIDER != "keycloak":
-                answer = pages.through(self, answer)
+                answer = PROVIDER.through(self, answer)
             if not answer.is_redirect:
                 return answer
             answer = self.get(urljoin(str(answer.url), answer.headers["location"]))

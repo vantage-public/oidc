@@ -16,7 +16,7 @@ from secrets import token_urlsafe
 import httpx
 import pytest
 
-from browser import EXPENSES, PAYROLL, REALM, Browser, pages
+from browser import EXPENSES, PAYROLL, PROVIDER, Browser
 
 HERE = Path(__file__).parent.parent
 DATABASE = HERE / "payroll" / "data" / "app.db"
@@ -24,7 +24,7 @@ TOKENS = HERE / "data" / "tokens"
 JWT_BEARER = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 EXCHANGE = "urn:ietf:params:oauth:grant-type:token-exchange"
 ACCESS = "urn:ietf:params:oauth:token-type:access_token"
-MAYA = "6d1f0a52-3c1e-4a53-9a0e-2f6b7c0d1a01"
+MAYA = "maya"                    # her row id at the provider: the `sub` apps see
 
 
 def claims(jwt: str) -> dict:
@@ -37,7 +37,7 @@ def database():
 
 
 def token_endpoint() -> str:
-    return pages.endpoints(REALM)["token_endpoint"]
+    return PROVIDER.endpoints["token_endpoint"]
 
 
 def proof(account: str, client: str | None = None) -> dict:
@@ -56,10 +56,8 @@ def employee_token(username: str) -> str:
     ask = {"response_type": "code", "client_id": "expenses", "redirect_uri": callback,
            "scope": "openid profile", "state": "s", "nonce": "n",
            "code_challenge": challenge, "code_challenge_method": "S256"}
-    page = pages.through(browser, browser.get(pages.endpoints(REALM)["authorization_endpoint"],
-                                              params=ask))
-    if not page.is_redirect:
-        page = pages.fill_in(browser, page, username, REALM)
+    page = browser.at_provider(browser.get(PROVIDER.endpoints["authorization_endpoint"],
+                                           params=ask), username)
     code = httpx.URL(page.headers["location"]).params["code"]
     tokens = httpx.post(token_endpoint(), timeout=10, data={
         **proof("expenses"), "grant_type": "authorization_code", "code": code,
@@ -121,8 +119,13 @@ def test_the_employees_own_token_doesnt_open_payroll():
 
 def test_someone_not_on_the_payroll_is_turned_away():
     noor = Browser()
-    noor.sign_in("noor")
-    assert noor.file(1200, "Lunch").status_code == 401   # payroll's plain 401 (C19)
+    assert "Signed in as Noor Visser." in noor.sign_in("noor").text
+    # The provider's `allow` hook gives no token for payroll for her (`invalid_target`, RFC
+    # 8707: not for that resource), so the app can't ask.
+    answer = noor.file(1200, "Lunch")
+    assert answer.status_code == 502 and answer.json()["provider"]["error"] == "invalid_target"
+    refused = exchange(employee_token("noor"))
+    assert refused.status_code == 400 and refused.json()["error"] == "invalid_target"
 
 
 def test_the_reconciliation_reads_the_totals_as_itself():
@@ -132,7 +135,7 @@ def test_the_reconciliation_reads_the_totals_as_itself():
     assert run.stdout.endswith(" in all\n") and "reimbursements" in run.stdout
     token = claims(as_itself("reconcile"))
     assert token["sub"] == "app:reconcile" and "act" not in token
-    assert token["aud"] == PAYROLL and token["roles"] == ["reconciler"]
+    assert token["aud"] == PAYROLL
     with database() as db:
         assert db.execute("SELECT act FROM audit WHERE action = 'totals' "
                           "ORDER BY at DESC LIMIT 1").fetchone() == ("app:reconcile",)
@@ -143,11 +146,14 @@ def test_each_app_may_do_only_its_own_part():
     reconcile = payroll("POST", "/reimburse", as_itself("reconcile"), json={"amount": 1, "note": "x"})
     assert reconcile.status_code == 422
     assert reconcile.json()["detail"] == "Only the expenses app files reimbursements."
-    expenses = payroll("GET", "/totals", as_itself("expenses"))
-    assert expenses.status_code == 422
-    assert expenses.json()["detail"] == "Only the reconciliation, as itself, reads the totals."
-    # The reconciliation can't act for Maya: her token wasn't made for it.
-    assert exchange(employee_token("maya"), client="reconcile").json()["error"] == "invalid_grant"
+    # The expense app may not even get a token as itself: no `client_credentials` in its
+    # grant_types.
+    itself = httpx.post(token_endpoint(), timeout=10, data={
+        **proof("expenses"), "grant_type": "client_credentials", "resource": PAYROLL})
+    assert itself.status_code == 400 and itself.json()["error"] == "unauthorized_client"
+    # The reconciliation can't act for Maya: it may not trade tokens at all (no `token_exchange`
+    # in its grant_types), and her token wasn't made for it anyway.
+    assert exchange(employee_token("maya"), client="reconcile").json()["error"] == "unauthorized_client"
 
 
 def test_an_app_proves_itself_with_its_own_platform_token():
@@ -159,16 +165,14 @@ def test_an_app_proves_itself_with_its_own_platform_token():
     assert wrong.status_code == 401
     assert wrong.json() == {"error": "invalid_client", "error_description": "client proof refused"}
     # No proof at all.
-    bare = exchange(subject, client="sign-in")   # 01's client: public, its redirect is local
+    bare = exchange(subject, client="intranet")   # a public app of idp/: no proof to give
     assert bare.status_code == 400 and bare.json()["error"] == "unauthorized_client"
 
 
 def test_a_sign_in_finishes_only_in_the_browser_that_started_it():
     # Login CSRF: an attacker signs in as themselves and gets a victim to open the callback.
     attacker = Browser()
-    page = pages.through(attacker, attacker.get("/login"))
-    if not page.is_redirect:
-        page = pages.fill_in(attacker, page, "omar", REALM)
+    page = attacker.at_provider(attacker.get("/login"), "omar")
     callback = page.headers["location"]
     assert callback.startswith(f"{EXPENSES}/callback?")
     victim = Browser()

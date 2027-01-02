@@ -1,0 +1,10 @@
+# The people America's provider knows: none of EMEA's rows are seen here.
+datasource: memory
+title: America person
+columns:
+  id: { type: string, flags: [id] }
+  email: { type: string }
+  name: { type: string, flags: [title] }
+  active: { type: bool }
+  email_verified: { type: bool }
+  preferred_username: { type: string }

@@ -1,0 +1,16 @@
+# The example's own identity provider, at http://127.0.0.1:8202 (ISSUER, set by ../start.sh).
+# People sign in here with a password, as at Keycloak. Groups belong to the person, as in
+# Keycloak, and the `claims` hook puts them in every token, as Keycloak's group mapper does.
+kind: idp
+idp:
+  tables: { people: person, methods: auth_method }
+  apps:
+    groups:
+      client_secret: "${secret.oidc_client}"           # SECRET_OIDC_CLIENT, the app's too
+      redirect_uris: [http://127.0.0.1:8102/callback, http://localhost:8102/callback]
+  methods:
+    password: { type: password }
+  hook:
+    claims: |
+      #{ groups: person.groups }
+  theme: { name: Demo provider }

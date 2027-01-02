@@ -1,0 +1,5 @@
+# Everything both branches' providers keep: their people, sign-in methods, sessions, codes and
+# keys, each branch in tables of its own. In memory, started from seeds/ at each start, so a
+# restart signs everyone out and undoes every change.
+type: memory
+seed_dir: seeds

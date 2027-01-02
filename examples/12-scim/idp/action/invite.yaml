@@ -1,0 +1,22 @@
+# A hire's invite: a token row, a pending password row and the mail with the link, in one step.
+# The admin desk runs it (POST /admin/invite); a deployment would run it from a worker over new
+# people. A table's own hook can't: hooks don't write other tables.
+kind: script
+params: { person: { type: string } }
+atomic: true
+body: |
+  let p = table("person").get(args.person);
+  if p == () { fail("There is nobody with that id."); }
+  let code = random::token();
+  let week = (now() + duration("7d")).unix;
+  // The link: `{issuer}/setup?code=` finds this row by the code's hash. Its "Continue" signs
+  // the hire in to the provider only.
+  table("auth_method").insert(#{ person: args.person, kind: "invite", secret: code,
+    enabled: true, created_at: now().unix, expires_at: week });
+  // The password they will set: a pending row (no `subject` yet), completed at
+  // `{issuer}/setup/<id>` for the person the invite signed in.
+  let password = table("auth_method").insert(#{ person: args.person, kind: "password",
+    enabled: true, created_at: now().unix, expires_at: week });
+  table("mail_outbox").insert(#{ to: p.email, person: args.person, code: code,
+    setup: password, created_at: now().unix });
+  #{ invited: args.person, to: p.email }

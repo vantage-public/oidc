@@ -1,0 +1,15 @@
+oidc_provider:
+  issuer: "${profile.issuer}"              # ISSUER in start.sh
+  client_id: payouts
+  client_secret: "${secret.oidc_client}"   # SECRET_OIDC_CLIENT in start.sh
+session:
+  table: session
+  identity: person
+  methods: auth_method                     # one row per account: `kind` is the issuer
+  fields:
+    person_id: {}                            # who it is: filled at every sign-in
+    roles: { list: true, from: proof.roles }   # the provider's roles for payouts, at sign-in
+    email: { from: proof.email }               # a step-up sends it as login_hint
+  hook:
+    first_sign_in: |                       # no row for this account yet: a new person
+      #{ create: #{ name: proof.name ?? proof.preferred_username } }

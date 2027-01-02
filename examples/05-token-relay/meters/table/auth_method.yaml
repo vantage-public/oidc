@@ -1,0 +1,15 @@
+# Which account at the provider is which customer: one row each. A trusted token's issuer is the
+# row's `kind`, and its issuer and `sub` the row's `subject`. seed.sh writes them for the
+# provider PROVIDER names. A token whose account has no row is refused.
+datasource: main
+title: Sign-in method
+columns:
+  id: { type: string, flags: [id, auto] }
+  person: { type: string, references: customer }
+  kind: { type: string }                    # the issuer URL
+  subject: { type: string }                 # <iss>|<sub>
+  secret: { type: string, flags: [secret] } # never leaves; unused with a provider
+  enabled: { type: bool }
+  expires_at: { type: int }
+  last_used_at: { type: int }
+  created_at: { type: int }
